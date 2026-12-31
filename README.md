@@ -8,7 +8,7 @@ Open **index.html** in a browser or use **Start-Pi.bat** on Windows. Keep all fi
 
 ## Publish with GitHub Pages
 
-1. Extract the ZIP and upload its contents to the top level of a GitHub repository. Keep index.html at the root alongside styles.css, equations.svg, interface.js, statement.js, app.js, exports.js and templates.js.
+1. Extract the ZIP and upload its contents to the top level of a GitHub repository. Keep index.html at the root alongside styles.css, equations.svg, interface.js, statement.js, batches.js, app.js, exports.js and templates.js.
 2. Commit the files to main. Under Settings → Pages, choose Deploy from a branch, select main and /(root), then save.
 3. Open the published Pages URL. The repository view shows this README.
 
@@ -105,3 +105,11 @@ Before moving from a local file to Pages, export your data from the original app
 3. From the homepage, choose View all → Download Financial Statement · Excel. Clear all filters for the full balance. A search or filter starts at zero and calculates only the selected activity. Empty results have no statement.
 4. The workbook lists each receipt once, oldest first, including a single row for each group collection. It excludes Manage T-shirts. A new year's starting balance links to the prior ending balance in the full history. After corrections or deletions, download a fresh workbook to reflect the change.
 5. Print in portrait on Letter paper. The first three rows repeat on subsequent pages. Cash values, inflow totals and outflow totals recalculate from the amount columns in Excel.
+
+## Version 4.0 · T-shirt records by batch
+
+1. Back up the existing installation and replace all the files, including batches.js. Keep the same browser profile and address.
+2. Open Manage T-shirts, select the year and choose Download filtered Excel. Clear search and filters for the complete year. The workbook includes all matching records, even when only five are visible.
+3. Each matching batch has its own worksheet. Unassigned holds older requests with no recorded batch. Cash-out Records lists matching expenses separately. Summary → Detailed records remains the original chart workbook.
+4. Named custom sizes have their own columns. Others holds legacy quantities with no recorded size label. Amount Paid includes all installments, and Payment Date (Initial) is the first positive payment. The Yes/No dropdown initially follows Remaining Balance. Choosing a value manually replaces the formula in that cell only.
+5. Received By is blank for manual completion. Spreadsheet edits do not update app data. Worksheets use landscape Letter paper, one page wide, with repeated headings.

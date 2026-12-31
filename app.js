@@ -366,14 +366,7 @@ async function exportCopies(){
 function ledger(a){
   if(!a.length)return warnUser('No records selected.');
   if(!a[0].year)return exportStatement(a,statementFiltered)
-  let rows=[['PROJECT: Pi',a[0].year?'Shirts '+a[0].year:'General','Amounts in PHP'],['Reference','Date / time','Name','Type / direction','Amount','Source','Purpose / sizes','Details']]
-  for(let r of a){
-    if(r.pay){
-      rows.push([r.id,r.date+' '+r.time,r.full,'Sale',r.amount/100,'',sizeText(r),r.release?'Released '+r.release:'Due '+php(due(r))]);
-      for(let p of r.pay)rows.push([p.id||r.id,p.date,r.full,p.amount?'INFLOW – PAYMENT RECEIVED':'Unpaid',p.amount/100,p.source,'Received by',p.by])
-    }else for(let x of r.items)rows.push([r.id,r.date+' '+r.time,x.full,flow(r),x.amount/100,r.source,x.purpose,x.note])
-  }
-  xlsx(rows,1,'Records-'+today())
+  return exportBatches(a,year)
 }
 const categories=['Hospital Aid','Death Aid','Labor','Foods','Materials','Refund','Gifts','Others']
 function purposeField(i){
