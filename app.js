@@ -38,7 +38,7 @@ function page(title,html,back='home()'){
 function actions(a){
   return '<div class=actions>'+a.map(([s,f],i)=>`<button onclick="${f}">${s}</button>`).join('')+'</div>'
 }
-const general=()=>db.records.filter(r=>!r.year),annual=()=>db.records.filter(r=>r.year===year),stat=(s,v)=>'<div class=card><small>'+s+'</small><strong>'+v+'</strong></div>',paid=r=>r.pay?sum(r.pay,p=>p.amount):r.amount,due=r=>r.amount-paid(r),qty=r=>sum(r.q,x=>x),sizeText=r=>sizes.map((s,i)=>r.q[i]?s+' × '+r.q[i]:'').filter(Boolean).join(', ')
+const general=()=>db.records.filter(r=>!r.year),annual=()=>db.records.filter(r=>r.year===year),stat=(s,v)=>'<div class=card><small>'+s+'</small><strong>'+v+'</strong></div>',paid=r=>r.pay?sum(r.pay,p=>p.amount):r.amount,due=r=>r.amount-paid(r),qty=r=>sum(r.q,x=>x),sizeText=r=>sizeLines(r).map(x=>x.label+' × '+x.count).join(', ')
 
 function home(){
   let a=general();
@@ -109,11 +109,11 @@ function record(e,k){
 
 function commit(r){
   let a=db.records;
-  r.id=nextReference(r.date);
+  r.id=nextReference(r.date,r.batch);
   if(!r.id)return;
   r.time=new Date().toLocaleTimeString('en-GB');
   let dup=a.some(x=>x.year===r.year&&x.date===r.date&&x.out===r.out&&x.amount===r.amount&&title(x)===title(r));
-  if(confirm((dup?'Possible duplicate!\n':'')+kind(r)+' · '+r.date+' · '+r.source+'\n'+(r.items?r.items.map(x=>x.full+' · '+x.purpose+' '+php(x.amount)).join('\n'):r.full+' · '+sizeText(r)+'\nPaid '+php(paid(r)))+'\nTotal '+php(r.amount)+'\nSave transaction?')&&save({...db,records:[...a,r]}))receipt(a.length)
+  if(confirm((dup?'Possible duplicate!\n':'')+kind(r)+(r.batch?' · Batch '+r.batch:'')+' · '+r.date+' · '+r.source+'\n'+(r.items?r.items.map(x=>x.full+' · '+x.purpose+' '+php(x.amount)).join('\n'):r.full+' · '+sizeText(r)+'\nPaid '+php(paid(r)))+'\nTotal '+php(r.amount)+'\nSave transaction?')&&save({...db,records:[...a,r]}))receipt(a.length)
 }
 const title=r=>r.full||r.items.map(x=>x.full).join(', '),kind=r=>r.pay?'Shirt request':r.out?'Cash-out':'Payment'
 
@@ -143,25 +143,35 @@ function shirts(){
 }
 
 function order(){
-  page('Request a Shirt · '+year,`<form id=order oninput="calculate(this)" onsubmit="place(event)">${dateBox(true)+nameBox()+amount('price','Unit price (₱) · all sizes',db.prices[year])}<div class=sizes>${sizes.map((s,i)=>field('q'+i,s,'number',0,'required min=0 max=9999')).join('')}</div>${source()+select('status','Payment status',['Fully paid','Partial payment'])}<fieldset id=partial>${field('deposit','Amount paid (₱)','number',0,'required min=0 step=.01')}</fieldset><h3 id=calc></h3>${submit}</form>`,'shirts()');
+  page('Request a Shirt · '+year,`<form id=order oninput="calculate(this)" onsubmit="place(event)">${dateBox(true)+batchChoices()+nameBox()+amount('price','Unit price (₱) · all sizes',db.prices[year])}<div class=sizes>${sizes.slice(0,-1).map((s,i)=>field('q'+i,s,'number',0,'required min=0 max=9999')).join('')}</div><div class="other-box"><b>Others</b> ${btn('Add custom size','addSize()')}<div id="extraSizes"></div></div>${source()+select('status','Payment status',['Fully paid','Partial payment'])}<fieldset id=partial>${field('deposit','Amount paid (₱)','number',0,'required min=0 step=.01')}</fieldset><h3 id=calc></h3>${submit}</form>`,'shirts()');
   calculate(el('order'))
 }
 
 function calculate(f){
-  let q=sizes.map((s,i)=>+f['q'+i].value),price=money(f.price.value),total=sum(q,x=>x)*price,full=f.status.value==='Fully paid';
+  const custom=Array.from(f.querySelectorAll('.custom-size'),row=>({
+    label:row.querySelector('input[type=text]').value.trim(),count:+row.querySelector('input[type=number]').value
+  }))
+  const q=sizes.slice(0,-1).map((s,i)=>+f['q'+i].value)
+  q.push(sum(custom,x=>x.count))
+  let price=money(f.price.value),total=sum(q,x=>x)*price,full=f.status.value==='Fully paid';
   el('partial').hidden=el('partial').disabled=full;
   let deposit=full?total:money(f.deposit.value);
   el('calc').innerText=sum(q,x=>x)+' shirts · '+php(total)+' total · '+php(total-deposit)+' due';
-  return {q,price,amount:total,deposit}
+  return {q,custom,price,amount:total,deposit}
 }
 
 function place(e){
   e.preventDefault();
   let v=values(e.target);
   if(!v)return;
-  let {q,price,amount,deposit}=calculate(e.target);
+  let {q,custom,price,amount,deposit}=calculate(e.target);
+  const labels=new Set(sizes.map(s=>s.toLowerCase()))
+  for(const x of custom){
+    if(labels.has(x.label.toLowerCase()))return alert('Use each size only once. Change the quantity on its existing row.')
+    labels.add(x.label.toLowerCase())
+  }
   if(!amount||!Number.isSafeInteger(amount)||deposit>amount||v.status!=='Fully paid'&&deposit===amount)return alert('Check quantities and payment. Partial payment must be below the total.');
-  commit({year,full:v.full,date:v.date,source:v.source,q,price,amount,pay:[{amount:deposit,date:v.date,source:v.source,by:'Kritzman E. Armisa'}]})
+  commit({year,batch:v.batch,custom,full:v.full,date:v.date,source:v.source,q,price,amount,pay:[{amount:deposit,date:v.date,source:v.source,by:'Kritzman E. Armisa'}]})
 }
 
 function updateOrder(e,i,release){
@@ -206,7 +216,7 @@ else{
   const again=r.pay?'order()':r.out?(r.year?'entry(3)':'entry(1)'):'receive()'
   page('Receipt preview','<div class="grid tools">'+btn('Print Receipt','window.print()','primary')+
     btn('Download Excel','exportCopies()')+btn('New Transaction',again)+btn('Return to Home','home()')+
-    '</div><div class=row>'+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+copies.map(thermal).join('')+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
+    '</div><div class=row>'+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+(r.pay?shirtSlip(r):copies.map(thermal).join(''))+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
   document.documentElement.style.setProperty('--roll',db.roll===67?'62mm':'48mm')
 }
 let report
@@ -215,12 +225,16 @@ function summary(){
   let a=annual(),o=a.filter(r=>r.pay),sales=sum(o,r=>r.amount),cash=sum(o,paid),cost=sum(a,r=>r.out?r.amount:0),counts=sizes.map((s,i)=>sum(o,r=>r.q[i])),total=sum(o,qty),released=sum(o,r=>r.release?qty(r):0),partial=o.filter(due),metrics=[['Collected',cash],['Outstanding',sales-cash],['Total sales',sales],['Spent',cost],['Net cash',cash-cost],['Profit / loss',sales-cost]],inventory=[['Requested',total],['Released',released],['Unreleased',total-released],['Fully paid orders',o.length-partial.length],['Partial orders',partial.length]]
   report=[['T-shirts '+year,'PHP','Size','Quantity'],['Order value','Amount','Orders','Units'],...sizes.map((s,i)=>[metrics[i]?.[0]||'',metrics[i]?metrics[i][1]/100:'',s,counts[i]])]
   report.push(...inventory)
+  const extra=new Map()
+  for(const r of o)for(const x of r.custom||[])extra.set(x.label,(extra.get(x.label)||0)+x.count)
+  if(extra.size)report.push(['Others breakdown','Units'],...extra.entries())
+  const breakdown=extra.size?'<div class=card><h2>Others breakdown</h2>'+Array.from(extra,([label,count])=>esc(label)+' · '+count).join('<br>')+'</div>':''
   let angle=0,colors=counts.map((n,i)=>{
     let start=angle;
     angle+=360*n/(total||1);
     return 'hsl('+i*32+' 60% 70%) '+start+'deg '+angle+'deg'
   })
-  page('T-shirt summary · '+year,'<div class=row>'+btn('Excel with pie charts','xlsx(report,2,"Shirts-"+year)','primary')+btn('Detailed records','ledger(annual())')+'</div><p>Profit uses total sales less expenses. Net cash uses payments collected less expenses.</p><div class=grid>'+metrics.map(([k,v])=>stat(k,php(v))).join('')+'</div><div class="grid fields"><div class=card><h2>Order value</h2><div class=pie style="background:'+(sales?'conic-gradient(#86d5ba '+100*cash/sales+'%,#ffc19f 0)':'#eee')+'"></div>🟢 Collected · 🟠 Outstanding<hr>'+inventory.map(x=>x.join(' · ')).join('<br>')+'</div><div class=card><h2>Sizes</h2><div class=pie style="background:'+(total?'conic-gradient('+colors+')':'#eee')+'"></div>'+sizes.map((s,i)=>'<span style="color:hsl('+i*32+' 60% 60%)">●</span> '+s+' · '+counts[i]).join('<br>')+'</div></div><h2>Outstanding balances</h2>'+list(partial),'shirts()')
+  page('T-shirt summary · '+year,'<div class=row>'+btn('Excel with pie charts','xlsx(report,2,"Shirts-"+year)','primary')+btn('Detailed records','ledger(annual())')+'</div><p>Profit uses total sales less expenses. Net cash uses payments collected less expenses.</p><div class=grid>'+metrics.map(([k,v])=>stat(k,php(v))).join('')+'</div><div class="grid fields"><div class=card><h2>Order value</h2><div class=pie style="background:'+(sales?'conic-gradient(#86d5ba '+100*cash/sales+'%,#ffc19f 0)':'#eee')+'"></div>🟢 Collected · 🟠 Outstanding<hr>'+inventory.map(x=>x.join(' · ')).join('<br>')+'</div><div class=card><h2>Sizes</h2><div class=pie style="background:'+(total?'conic-gradient('+colors+')':'#eee')+'"></div>'+sizes.map((s,i)=>'<span style="color:hsl('+i*32+' 60% 60%)">●</span> '+s+' · '+counts[i]).join('<br>')+'</div></div>'+breakdown+'<h2>Outstanding balances</h2>'+list(partial),'shirts()')
 }
 
 function settings(i=-1){
@@ -246,7 +260,7 @@ async function restore(file){
   if(!file)return;
   try{
     let d=JSON.parse(await file.text());
-    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-[0-9]{5})$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-)?[0-9]{5})$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
     if(confirm('Replace ALL current records with '+d.records.length+' transactions and '+d.members.length+' members?')&&save(d))home()
   }catch{
     alert('Invalid backup file.')
@@ -273,6 +287,10 @@ function zip(files){
 
 function xlsx(rows,t,name,archive){
   let files={...templates[t]},path='xl/worksheets/sheet1.xml',widths=[[24,44],[17,18,23,15,14,20,27,18],[30,16,19,13]][t]
+  if(t===2&&rows.length>18){
+    const drawing='xl/drawings/drawing1.xml'
+    files[drawing]=files[drawing].replace(/<row>([0-9]+)<\/row>/g,(_,n)=>'<row>'+(Number(n)+rows.length-18)+'</row>')
+  }
   let xml=rows.map((row,i)=>{
     let h=18*Math.max(1,...row.map((v,j)=>Math.ceil(String(v).length/widths[j])))+6;
     return '<row r="'+(i+1)+'" ht="'+h+'" customHeight="1">'+row.map((v,j)=>{
@@ -319,12 +337,12 @@ function flow(r){
   if(r.pay&&!paid(r))return 'UNPAID – NO PAYMENT RECEIVED'
   return r.out?'OUTFLOW – PAYMENT RELEASED':'INFLOW – PAYMENT RECEIVED'
 }
-function nextReference(date){
-  const prefix='PI-'+date.slice(0,4)+'-'
+function nextReference(date,batch){
+  const prefix='PI-'+date.slice(0,4)+'-'+(batch?batch+'-':'')
   let last=0
   for(const r of db.records){
     for(const ref of [r.id,...(r.pay||[]).map(p=>p.id)]){
-      if(ref?.startsWith(prefix))last=Math.max(last,Number(ref.slice(prefix.length)))
+      if(ref?.startsWith(prefix)&&/^\d{5}$/.test(ref.slice(prefix.length)))last=Math.max(last,Number(ref.slice(prefix.length)))
     }
   }
   if(last>=99999||!Number.isFinite(last)){alert('No reference numbers available for this year.');return}
@@ -344,7 +362,7 @@ const icons=[
  [/save/i,'M3 3h15l3 3v15H3zM7 3v6h10V3M7 21v-8h10v8'],
  [/Home|Dashboard/,'M2 11l10-9 10 9M5 9v12h14V9M10 21v-7h4v7'],
  [/^Back$/,'M20 12H4m7-7-7 7 7 7'],
- [/New/,'M12 4v16M4 12h16'],
+ [/Add custom size|New/,'M12 4v16M4 12h16'],
  [/Backup|Export/,'M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5'],
  [/Settings|Paper/,'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z'],
  [/Remove|Close/,'M5 5l14 14M19 5 5 19'],
@@ -360,9 +378,65 @@ function decorate(root){
     b.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`)
   }
 }
+function batchChoices(){
+  const previous=db.records.slice().reverse().find(r=>r.year===year&&r.batch)
+  return select('batch','Batch · reference only',Array.from({length:99},(_,n)=>String(n+1).padStart(2,'0')),previous?.batch||'01')
+}
+let customIndex=0
+function addSize(){
+  const n=++customIndex
+  const box=el('extraSizes')
+  box.insertAdjacentHTML('beforeend',`<div class="custom-size">
+    ${field('size'+n,'Other size','text','','required maxlength="30" placeholder="e.g. 5XL"')}
+    ${field('count'+n,'Quantity','number',1,'required min="1" max="9999"')}
+    ${btn('Remove','removeSize(this)')}
+  </div>`)
+  decorate(box)
+  box.lastElementChild.querySelector('input').focus()
+  calculate(el('order'))
+}
+function removeSize(button){
+  button.parentElement.remove()
+  calculate(el('order'))
+}
+function sizeLines(r){
+  const regular=sizes.map((label,i)=>({label,count:r.q[i]})).filter(x=>x.count)
+  return r.custom?.length ? regular.filter(x=>x.label!=='Others').concat(r.custom) : regular
+}
+function validCustom(r){
+  return r.custom===undefined || (Array.isArray(r.custom)&&r.custom.every(x=>typeof x.label==='string'&&x.label.trim()&&Number.isSafeInteger(x.count)&&x.count>0)&&sum(r.custom,x=>x.count)===r.q.at(-1))
+}
+function receiptDate(date){
+  const [year,month,day]=date.split('-')
+  return month+'-'+day+'-'+year
+}
+function shirtSlip(r){
+  const icon='<svg aria-hidden="true" viewBox="0 0 24 24"><path d="M8 3L2 6L4 11L7 10V21H17V10L20 11L22 6L16 3Q12 9 8 3Z"/></svg>'
+  const cash=n=>'PHP '+php(n).slice(1)
+  const line=(label,value)=>'<div class="line"><b>'+label+':</b> '+esc(value)+'</div>'
+  const names=[...new Set(r.pay.filter(p=>p.amount).map(p=>p.by))]
+  return `<article class="shirt-slip">
+    <center>MATHEMATICS DEPARTMENT</center>
+    <center class="slip-title">${icon} T-SHIRT REQUEST RECEIPT ${icon}</center>
+    <center>Reference No.: ${esc(r.id)}</center><hr>
+    ${line('Date',receiptDate(r.date))}${line('Time',r.time)}${line('Name',r.full)}
+    <b>Sizes:</b>
+    ${sizeLines(r).map(x=>'<div class="size-line">'+esc(x.label)+' ---- '+x.count+(x.count===1?' pc':' pcs')+'</div>').join('')}
+    ${line('Quantity',qty(r)+(qty(r)===1?' pc':' pcs'))}${line('Unit Price',cash(r.price))}
+    <div class="total">TOTAL: ${cash(r.amount)}</div>
+    <div class="release-box"><b>CASH RECEIVED:</b>
+    ${line('Amount Paid',cash(paid(r)))}${line('Received by',names.join(', ')||'—')}${line('Balance',cash(due(r)))}
+    <div><b>Status: ${due(r)?'PAY REMAINING AMOUNT':'OKAY TO RELEASE'}</b></div>
+    <div class="handwrite"><b>Release Date:</b><span></span></div>
+    <div class="handwrite"><b>Received By:</b><span></span></div></div>
+  </article>`
+}
+
 function thermal(rows){
   return '<article>'+rows.map(([label,value],i)=>{
     if(!i)return '<center>MATHEMATICS DEPARTMENT<br>'+value.toUpperCase()+'</center>'
+    if(label==='Reference No')return '<center>Reference No.: '+esc(value)+'</center>'
+    if(label==='Date')value=receiptDate(value)
     if(label==='Direction')return '<center>'+value+'</center><hr>'
     const display=typeof value==='number'?'PHP '+php(Math.round(value*100)).slice(1):esc(value)
     return '<div class="'+(label==='Total'?'total':'line')+'"><b>'+esc(label)+':</b> '+display+'</div>'

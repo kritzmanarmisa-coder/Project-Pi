@@ -83,3 +83,22 @@ article hr { margin:4px 0 }
  article .line,article .total,article center { break-inside:avoid }
  article .total { font-size:9pt }
 }
+
+.other-box { padding:12px; border:1px solid #dedfeb; border-radius:14px; margin:10px 0 16px }
+.other-box > button { margin-left:8px }
+.custom-size { display:grid; grid-template-columns:minmax(0,2fr) minmax(80px,1fr) auto; gap:10px; margin-top:12px; align-items:end }
+.custom-size label { margin:0 }
+@media(max-width:520px) {
+  .custom-size { grid-template-columns:minmax(0,1fr) 85px }
+  .custom-size button { grid-column:1/-1 }
+}
+.slip-title svg { width:1em; height:1em; vertical-align:middle; fill:currentColor }
+.shirt-slip .size-line { text-align:center; break-inside:avoid }
+.shirt-slip .total { margin:6px 0; padding:5px 0 }
+.handwrite { display:flex; gap:4px; align-items:baseline; margin-top:4mm }
+.handwrite span { flex:1; border-bottom:1px solid currentColor }
+.release-box { break-inside:avoid }
+@media print {
+  .slip-title { font-size:7.5pt }
+  .shirt-slip { padding-bottom:3mm }
+}

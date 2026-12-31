@@ -62,6 +62,13 @@ Before moving from a local file to Pages, export your data from the original app
 ## Receipt update
 
 - Back up before replacing files. Reuse the same browser, address and port to access existing records. If you move the app, restore the backup on the new, empty installation.
-- New references follow PI-YYYY-00001, based on the selected date. All transaction types share a sequence in this browser. Separate group copies share the batch reference and show a member number. Further shirt payments receive their own references. Existing references remain valid. Independent devices and older backups can reuse numbers.
+- New references follow PI-YYYY-00001, based on the selected date. General payments, cash-outs and follow-up payments share the annual sequence in this browser. Separate group copies share the batch reference and show a member number. Further shirt payments receive their own references. Existing references remain valid. Independent devices and older backups can reuse numbers.
 - Use the menu to enroll members. For custom purposes choose Others. After confirming a transaction, select Print Receipt. Reopen a transaction from history to reprint.
 - Use a 57 × 40 mm thermal roll with the PT-210. Set the driver to continuous receipt paper, 100% scale, no margins or headers. The 48 mm text area allows for the printer's printable width. Receipt length follows the content. For a dry run use Print Receipt and cancel the dialog.
+
+## Version 3 · Thermal receipts and custom sizes
+
+- Select the year under Manage T-shirts. On Request a Shirt select Batch 01–99. A new order uses PI-YYYY-BB-NNNNN. Each year and batch starts at 00001. The batch only affects the order reference. Prices, expenses and summaries remain annual.
+- Under Others click Add custom size once per additional size and enter its label and quantity. The summary groups these under Others and lists a breakdown. Earlier unlabeled Others entries stay in the total.
+- Receipt previews and thermal prints use centered references, MM-DD-YYYY and 24-hour time. Shirt reprints reflect all payments recorded against the original order. The release date and recipient lines are for handwriting. Record release separately in the app.
+- Use Transaction history to reprint existing receipts without recording a new payment.
