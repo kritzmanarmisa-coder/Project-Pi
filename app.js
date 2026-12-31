@@ -261,7 +261,7 @@ async function restore(file){
   if(!file)return;
   try{
     let d=JSON.parse(await file.text());
-    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{4,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{3,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
     if(confirm('Replace ALL current records with '+d.records.length+' transactions and '+d.members.length+' members?')&&save(d))home()
   }catch{
     alert('Invalid backup file.')
@@ -339,8 +339,8 @@ function flow(r){
   return r.out?'OUTFLOW – PAYMENT RELEASED':'INFLOW – PAYMENT RECEIVED'
 }
 function nextReference(date,batch){
-  // Include legacy five-digit orders when continuing a batch.
-  const suffix=batch ? /^\d{4,5}$/ : /^\d{5}$/
+  // Include legacy four- and five-digit orders when continuing a batch.
+  const suffix=batch ? /^\d{3,5}$/ : /^\d{5}$/
   const prefix='PI-'+date.slice(0,4)+'-'+(batch?batch+'-':'')
   let last=0
   for(const r of db.records){
@@ -348,8 +348,8 @@ function nextReference(date,batch){
       if(ref?.startsWith(prefix)&&suffix.test(ref.slice(prefix.length)))last=Math.max(last,Number(ref.slice(prefix.length)))
     }
   }
-  if(last>=(batch?9999:99999)||!Number.isFinite(last)){alert(batch?'This batch has reached 9999. Select a new batch.':'No reference numbers available for this year.');return}
-  return prefix+String(last+1).padStart(batch?4:5,'0')
+  if(last>=(batch?999:99999)||!Number.isFinite(last)){alert(batch?'This batch has reached 999. Select a new batch.':'No reference numbers available for this year.');return}
+  return prefix+String(last+1).padStart(batch?3:5,'0')
 }
 const hand='M2 14h4v7H2z M6 15l5-2 5 1q2 2-1 3h-4 M15 17l6-3q3 1 0 3l-7 5-8-2'
 const person='M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21q0-7 8-7t8 7'

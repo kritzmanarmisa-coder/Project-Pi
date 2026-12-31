@@ -68,7 +68,7 @@ Before moving from a local file to Pages, export your data from the original app
 
 ## Version 3 · Thermal receipts and custom sizes
 
-- Select the year under Manage T-shirts. On Request a Shirt select Batch 01–99. A new order uses PI-YYYY-BB-NNNN. New batches start at 0001 and end at 9999. Existing five-digit references remain unchanged and count toward the sequence. The batch only affects the order reference. Prices, expenses and summaries remain annual.
+- Select the year under Manage T-shirts. On Request a Shirt select Batch 01–99. A new order uses PI-YYYY-BB-NNN. New batches start at 001 and end at 999. Existing four- and five-digit references remain unchanged and count toward the sequence. The batch only affects the order reference. Prices, expenses and summaries remain annual.
 - Under Others click Add custom size once per additional size and enter its label and quantity. The summary groups these under Others and lists a breakdown. Earlier unlabeled Others entries stay in the total.
 - Receipt previews and thermal prints use centered references, MM-DD-YYYY and 24-hour time. Shirt reprints reflect all payments recorded against the original order. The release date and recipient lines are for handwriting. Record release separately in the app.
 - Use Transaction history to reprint existing receipts without recording a new payment.
