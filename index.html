@@ -9,19 +9,20 @@
 </head>
 <body>
 <header>
-<button aria-label="Menu" onclick="el('menu').showModal()">☰</button><b onclick="home()">PROJECT: Pi</b><small>● Local storage</small></header>
-<dialog id=menu onclick="this.close()">
-<button onclick="home()">Dashboard</button>
-<button onclick="members()">Manage members</button>
-<button onclick="historyView()">Transaction history</button>
-<button onclick="shirts()">Manage T-shirts</button>
-<button disabled style="opacity:.55">Financial Report · Later</button>
-<button onclick="backupPage()">Backup & restore</button>
+<details id="menuToggle">
+<summary aria-label="Menu">☰</summary>
+<nav id="menu" aria-label="Account">
+<button onclick="editProfile()">Profile</button>
+<button onclick="members()">Members</button>
 <button onclick="settings()">Settings</button>
-<button>Close</button></dialog>
+<button disabled title="Login is not enabled">Logout</button>
+</nav></details>
+<b onclick="home()">PROJECT: Pi</b><small>● Local storage</small></header>
+<dialog id="popup" aria-labelledby="promptTitle" aria-describedby="promptText"></dialog>
 <main id=app></main>
 <script src="./templates.js"></script>
 <script src="./exports.js"></script>
+<script src="./interface.js"></script>
 <script src="./app.js"></script>
 </body>
 </html>

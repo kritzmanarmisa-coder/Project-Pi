@@ -24,13 +24,16 @@ function save(d){
     db=d;
     return true
   }catch(e){
-    alert('Not saved. '+e.message);
+    warnUser('Not saved. '+e.message);
     return false
   }
 }
 
 function page(title,html,back='home()'){
-  el('app').innerHTML=(back?btn('Back',back)+'<br><br>':'')+'<h1>'+esc(title)+'</h1>'+html;
+  el('menuToggle').open=false
+  const shortcut=back&&back!=='home()'&&!html.includes('Return to Home')
+  const nav=back?'<div class="row pageNav">'+btn('Back',back)+(shortcut?btn('Go Back to Home','home()','right'):'')+'</div>':''
+  el('app').innerHTML=nav+'<h1>'+esc(title)+'</h1>'+html
   decorate(el("app"))
   scrollTo(0,0)
 }
@@ -49,28 +52,12 @@ function receive(){
   page('Receive',actions([['Individual Payment','entry()'],['Group Payment','entry(2)']]))
 }
 
-function members(){
-  page('Manage members',`<form onsubmit="addMember(event)"><div class="grid fields">${field('full','Full name')+field('grade','Grade level')}</div><button class=primary>Enroll member</button></form><h2>${db.members.length} enrolled</h2>`+db.members.map((m,i)=>`<div class="card row">${esc(m.full)} · ${esc(m.grade)}${btn('Remove','removeMember('+i+')','right')}</div>`).join(''))
-}
-
-function addMember(e){
-  e.preventDefault();
-  let m=values(e.target);
-  if(!m)return;
-  if(db.members.some(x=>x.full.toLowerCase()===m.full.toLowerCase()&&x.grade===m.grade)&&!confirm('Possible duplicate. Enroll again?'))return;
-  if(save({...db,members:[...db.members,m]}))members()
-}
-
-function removeMember(i){
-  if(confirm('Remove from checklist? Saved transactions will remain.')&&save({...db,members:db.members.filter((_,j)=>i!==j)}))members()
-}
-
 function values(f){
   let o=Object.fromEntries(new FormData(f));
   for(let k in o){
     o[k]=o[k].trim();
     if(!o[k]&&f.elements.namedItem(k)?.required){
-      alert('Please complete all required fields.');
+      warnUser('Please complete all required fields.');
       return
     }
   }
@@ -80,16 +67,12 @@ const nameBox=()=>field('full','Name','text','','required list=people')+'<datali
 
 function entry(k=0){
   let group=k===2,y=k===3;
-  if(group&&!db.members.length)return page('Group Payment','<p>Open ☰ → Manage members to enroll your first group.</p>','receive()')
-  page(['Individual Payment','Cash-out','Group Payment','T-shirt cash-out · '+year][k],`<form onsubmit="record(event,${k})"><div class="grid fields">${dateBox(y)+source()}</div>`+(group?select('mode','Group details',['Shared','Per member'])+'<fieldset style="min-width:0" id=shared>'+details()+'</fieldset><p>Shared amounts apply to each checked member.</p>'+db.members.map((m,i)=>`<label><input type=checkbox name="pick${i}"> ${esc(m.full)} · ${esc(m.grade)}</label><fieldset style="min-width:0" hidden disabled id="part${i}">${details(i)}</fieldset>`).join(''):' '+nameBox()+details())+submit+'</form>',y?'shirts()':group||!k?'receive()':'home()')
-  if(group){
-    let f=document.querySelector('form');
-    f.onchange=()=>{
-      let same=f.mode.value==='Shared';
-      el('shared').disabled=el('shared').hidden=!same;
-      db.members.forEach((m,i)=>el('part'+i).disabled=el('part'+i).hidden=same||!f['pick'+i].checked)
-    }
-  }
+  if(group&&!db.members.length)return page('Group Payment','<p>Open ☰ → Members to add teachers first.</p>','receive()')
+  const heading=['Individual Payment','Cash-out','Group Payment','T-shirt cash-out · '+year][k]
+  page(heading,`<form onsubmit="record(event,${k})" ${group?'oninput="updateGroup()"':''}>
+    <div class="grid fields">${dateBox(y)+source()}</div>
+    ${group?groupForm():nameBox()+details()}${submit}</form>`,y?'shirts()':group||!k?'receive()':'home()')
+  if(group)updateGroup()
 }
 
 function record(e,k){
@@ -101,29 +84,41 @@ function record(e,k){
     items.push({full,grade,amount:money(v['amount'+i]),purpose:v['purpose'+i]==='Others'?v['custom'+i]:v['purpose'+i],note:v['note'+i]})
   }
   if(k===2)db.members.forEach((m,i)=>{
-    if(v['pick'+i])add(m.full,v.mode==='Shared'?'':i,m.grade)
+    if(v['pick'+i])add(m.full,'',gradeLabel(m.grade))
   });else add(v.full)
-  if(!items.length)return alert('Select members first.')
-  commit({items,date:v.date,source:v.source,year:k===3?year:0,out:k===1||k===3,amount:sum(items,x=>x.amount)})
+  if(!items.length)return warnUser('Select members first.')
+  return commit({items,date:v.date,source:v.source,year:k===3?year:0,out:k===1||k===3,amount:sum(items,x=>x.amount)})
 }
 
-function commit(r){
+async function commit(r){
   let a=db.records;
   r.id=nextReference(r.date,r.batch);
   if(!r.id)return;
   r.time=new Date().toLocaleTimeString('en-GB');
   let dup=a.some(x=>x.year===r.year&&x.date===r.date&&x.out===r.out&&x.amount===r.amount&&title(x)===title(r));
-  if(confirm((dup?'Possible duplicate!\n':'')+kind(r)+(r.batch?' · Batch '+r.batch:'')+' · '+r.date+' · '+r.source+'\n'+(r.items?r.items.map(x=>x.full+' · '+x.purpose+' '+php(x.amount)).join('\n'):r.full+' · '+sizeText(r)+'\nPaid '+php(paid(r)))+'\nTotal '+php(r.amount)+'\nSave transaction?')&&save({...db,records:[...a,r]}))receipt(a.length)
+  const lines=[kind(r)+(r.batch?' · Batch '+r.batch:'')+' · '+r.date+' · '+r.source]
+  if(r.items){
+    lines.push(r.items[0].purpose)
+    for(const x of r.items)lines.push(x.full+(x.grade?' · '+x.grade:'')+' · '+php(x.amount))
+  }else lines.push(r.full+' · '+sizeText(r),'Paid '+php(paid(r)))
+  lines.push('Total '+php(r.amount))
+  if(await popupBox(dup?'Possible duplicate':'Review transaction',lines.join('\n'),dup?'Save anyway':'Save transaction')
+     &&save({...db,records:[...a,r]})){
+    receipt(a.length)
+    done('Transaction saved · '+r.id)
+  }
 }
 const title=r=>r.full||r.items.map(x=>x.full).join(', '),kind=r=>r.pay?'Shirt request':r.out?'Cash-out':'Payment'
 
 function list(a,origin='summary'){
   return [...a].reverse().map(r=>{
     const i=db.records.indexOf(r)
-    const tone=r.out?'peach':!r.pay?'mint':r.release?'purple':due(r)?'yellow':'mint'
-    const detail=r.pay?(r.release?'Released':due(r)?'Partial · '+php(due(r))+' due':'Fully paid'):esc(r.items[0].purpose)
+    const tone=r.out?'peach':'mint'
+    const state=r.release?'released':r.pay&&due(r)?'partial':'paid'
+    const badge=r.pay?'<span class="badge '+state+'">'+({released:'Released',partial:'Partial payment',paid:'Fully paid'})[state]+'</span>':''
+    const detail=r.pay?(due(r)?php(due(r))+' due':sizeText(r)):r.items[0].purpose
     return `<div class="transaction ${tone}">
-      <button class="item" onclick="receipt(${i})"><span>${esc(title(r))}<small>${r.date} · ${esc(r.id)} · ${flow(r)}<br>${kind(r)} · ${detail}</small></span><b>${php(r.amount)}</b></button>
+      <button class="item" onclick="receipt(${i})"><span>${esc(title(r))} ${badge}<small>${r.date} · ${esc(r.id)} · ${flow(r)}<br>${kind(r)} · ${esc(detail)}</small></span><b>${php(r.amount)}</b></button>
       <button class="trash" type="button" aria-label="Delete ${esc(r.id)}" title="Delete transaction" onclick="deleteTransaction(${i},'${origin}')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
     </div>`
   }).join('')||'<p class=card>No transactions to show.</p>'
@@ -145,16 +140,17 @@ function sequenceLimits(...databases){
   return limits
 }
 
-function deleteTransaction(i,origin){
+async function deleteTransaction(i,origin){
   const r=db.records[i]
   if(!r)return
   const scope=r.pay?'This removes the order and all payments on it.':r.items.length>1?'This removes the entire group payment.':''
-  if(!confirm(['Delete transaction?',r.id+' · '+title(r),kind(r)+' · '+php(r.amount),scope,'This cannot be undone.'].filter(Boolean).join('\n')))return
+  if(!await popupBox('Delete transaction?',[r.id+' · '+title(r),kind(r)+' · '+php(r.amount),scope,'This cannot be undone.'].filter(Boolean).join('\n'),'Delete','danger'))return
   if(!save({...db,limits:sequenceLimits(db),records:db.records.filter((_,j)=>i!==j)}))return
   copies=[]
   if(origin==='home')home()
   else if(origin==='summary')summary()
   else filterRows(el('filters'),origin==='shirts')
+  done('Transaction deleted.')
 }
 let filtered=[],allShirts=false
 function toggleShirtList(){
@@ -184,7 +180,7 @@ function historyView(){
 
 function shirts(){
   allShirts=false
-  page('Manage T-shirts',`<label class="compact">Year<select onchange="year=+this.value;shirts()">${options(Array.from({length:151},(_,i)=>2000+i),year)}</select></label><form class=row onsubmit="event.preventDefault();if(save({...db,prices:{...db.prices,[year]:this.price.value}}))shirts()">${amount('price','Default price per shirt (₱)',db.prices[year])}<button>Save price</button></form>`+actions([['Request a Shirt','order()'],['Cash-out','entry(3)'],['Summary','summary()']])+'<h2>'+year+' records</h2>'+filters(true));
+  page('Manage T-shirts',`<label class="compact">Year<select onchange="year=+this.value;shirts()">${options(Array.from({length:151},(_,i)=>2000+i),year)}</select></label><form class=row onsubmit="event.preventDefault();if(save({...db,prices:{...db.prices,[year]:this.price.value}})){shirts();done('Default price saved.')}">${amount('price','Default price per shirt (₱)',db.prices[year])}<button>Save price</button></form>`+actions([['Request a Shirt','order()'],['Cash-out','entry(3)'],['Summary','summary()']])+'<h2>'+year+' records</h2>'+filters(true));
   filterRows(document.querySelectorAll('form')[1],true)
 }
 
@@ -213,30 +209,30 @@ function place(e){
   let {q,custom,price,amount,deposit}=calculate(e.target);
   const labels=new Set(sizes.map(s=>s.toLowerCase()))
   for(const x of custom){
-    if(labels.has(x.label.toLowerCase()))return alert('Use each size only once. Change the quantity on its existing row.')
+    if(labels.has(x.label.toLowerCase()))return warnUser('Use each size only once. Change the quantity on its existing row.')
     labels.add(x.label.toLowerCase())
   }
-  if(!amount||!Number.isSafeInteger(amount)||deposit>amount||v.status!=='Fully paid'&&deposit===amount)return alert('Check quantities and payment. Partial payment must be below the total.');
-  commit({year,batch:v.batch,custom,full:v.full,date:v.date,source:v.source,q,price,amount,pay:[{amount:deposit,date:v.date,source:v.source,by:'Kritzman E. Armisa'}]})
+  if(!amount||!Number.isSafeInteger(amount)||deposit>amount||v.status!=='Fully paid'&&deposit===amount)return warnUser('Check quantities and payment. Partial payment must be below the total.');
+  return commit({year,batch:v.batch,custom,full:v.full,date:v.date,source:v.source,q,price,amount,pay:[{amount:deposit,date:v.date,source:v.source,by:'Kritzman E. Armisa'}]})
 }
 
-function updateOrder(e,i,release){
+async function updateOrder(e,i,release){
   e.preventDefault();
   let v=values(e.target);
   if(!v)return;
   let d=JSON.parse(raw),r=d.records[i];
-  if(v.date<r.pay.at(-1).date)return alert('Use a date on or after the latest payment.')
+  if(v.date<r.pay.at(-1).date)return warnUser('Use a date on or after the latest payment.')
   if(release){
-    if(due(r)||r.release||!confirm('Mark all shirts released to '+r.full+'?'))return;
+    if(due(r)||r.release||!await popupBox('Release shirts?', 'Mark all shirts released to '+r.full+'?', 'Release'))return;
     r.release=v.date
   }else{
     let amount=money(v.amount);
-    if(amount>due(r))return alert('Payment exceeds balance.');
-    if(!confirm((r.pay.some(p=>p.date===v.date&&p.amount===amount)?'Possible duplicate. ':'')+'Collect '+php(amount)+' from '+r.full+'?'))return;
+    if(amount>due(r))return warnUser('Payment exceeds balance.');
+    if(!await popupBox('Record payment?',(r.pay.some(p=>p.date===v.date&&p.amount===amount)?'Possible duplicate. ':'')+'Collect '+php(amount)+' from '+r.full+'?', 'Record payment'))return;
     const id=nextReference(v.date); if(!id)return;
     r.pay.push({...v,amount,id})
   }
-  if(save(d))receipt(i)
+  if(save(d)){receipt(i);done(release?'Shirts marked as released.':'Payment recorded.')}
 }
 let copies=[]
 
@@ -284,20 +280,12 @@ function summary(){
   page('T-shirt summary · '+year,'<div class=row>'+btn('Excel with pie charts','xlsx(report,2,"Shirts-"+year)','primary')+btn('Detailed records','detailedWorkbook()')+'</div><p>Profit uses total sales less expenses. Net cash uses payments collected less expenses.</p><div class=grid>'+metrics.map(([k,v])=>stat(k,php(v))).join('')+'</div><div class="grid fields"><div class=card><h2>Order value</h2><div class=pie style="background:'+(sales?'conic-gradient(#86d5ba '+100*cash/sales+'%,#ffc19f 0)':'#eee')+'"></div>🟢 Collected · 🟠 Outstanding<hr>'+inventory.map(x=>x.join(' · ')).join('<br>')+'</div><div class=card><h2>Sizes</h2><div class=pie style="background:'+(total?'conic-gradient('+colors+')':'#eee')+'"></div>'+sizes.map((s,i)=>'<span style="color:hsl('+i*32+' 60% 60%)">●</span> '+s+' · '+counts[i]).join('<br>')+'</div></div>'+breakdown+'<h2>Outstanding balances</h2>'+list(partial),'shirts()')
 }
 
-function settings(i=-1){
-  page('Receipt paper',`<div class=card><p>For the PT-210 select 57 mm roll paper. The 40 mm roll diameter does not set the receipt length. Choose the matching paper in the Windows print dialog. Use 100% scale, no margins and no headers or footers.</p><label>Thermal width<select onchange="save({...db,roll:+this.value})"><option value=57>PT-210 · 57 × 40 mm (48 mm print)</option><option value=67 ${db.roll===67?'selected':''}>67 mm · compatible printers only</option></select></label></div>`,i<0?'home()':'receipt('+i+')')
-}
-
 function download(data,name,type){
   let a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type}));
   a.download=name;
   a.click();
   setTimeout(()=>URL.revokeObjectURL(a.href),60000)
-}
-
-function backupPage(){
-  page('Backup & restore',`<div class=card><p>Only this browser and file location store these records. Export after each session and before moving the app or clearing browser data. Keep one master copy. Restore replaces all years and members.</p>${btn('Export all data','backup()','primary')}<hr><label>Restore PROJECT: Pi backup<input type=file accept=".json" onchange="restore(this.files[0])"></label></div>`)
 }
 
 function backup(){
@@ -309,9 +297,9 @@ async function restore(file){
     let d=JSON.parse(await file.text());
     if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{3,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
     d.limits=sequenceLimits(db,d)
-    if(confirm('Replace ALL current records with '+d.records.length+' transactions and '+d.members.length+' members?')&&save(d))home()
+    if(await popupBox('Restore backup?','Replace all current records with '+d.records.length+' transactions and '+d.members.length+' members? This cannot be undone.','Restore','danger')&&save(d)){applyTheme();home();done('Backup restored.')}
   }catch{
-    alert('Invalid backup file.')
+    warnUser('Invalid backup file.')
   }
 }
 
@@ -360,7 +348,7 @@ async function exportCopies(){
 }
 
 function ledger(a){
-  if(!a.length)return alert('No records selected.');
+  if(!a.length)return warnUser('No records selected.');
   let rows=[['PROJECT: Pi',a[0].year?'Shirts '+a[0].year:'General','Amounts in PHP'],['Reference','Date / time','Name','Type / direction','Amount','Source','Purpose / sizes','Details']]
   for(let r of a){
     if(r.pay){
@@ -395,15 +383,21 @@ function nextReference(date,batch){
       if(ref?.startsWith(prefix)&&suffix.test(ref.slice(prefix.length)))last=Math.max(last,Number(ref.slice(prefix.length)))
     }
   }
-  if(last>=(batch?999:99999)||!Number.isFinite(last)){alert(batch?'This batch has reached 999. Select a new batch.':'No reference numbers available for this year.');return}
+  if(last>=(batch?999:99999)||!Number.isFinite(last)){warnUser(batch?'This batch has reached 999. Select a new batch.':'No reference numbers available for this year.');return}
   return prefix+String(last+1).padStart(batch?3:5,'0')
 }
 const hand='M2 14h4v7H2z M6 15l5-2 5 1q2 2-1 3h-4 M15 17l6-3q3 1 0 3l-7 5-8-2'
 const person='M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21q0-7 8-7t8 7'
 const icons=[
+ [/Logout/,'M9 3H3v18h6M8 12h13m-5-5 5 5-5 5'],
+ [/Profile|Add teacher/,person],
+ [/Edit/,'M4 16L16 4l4 4L8 20H4zM13 7l4 4'],
+ [/Delete/,'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15'],
+ [/Select all|Deselect all/,'M3 3h18v18H3zM6 12l4 4 8-8'],
+ [/Cancel/,'M5 5l14 14M19 5 5 19'],
  [/^Receive$|Record payment/,hand+' M12 2v8m-4-4 4 4 4-4'],
  [/Cash-out/,hand+' M12 10V2m-4 4 4-4 4 4'],
- [/Group|members|Consolidated/,person+' M17 4q6 3 0 7m2 3q4 2 4 7'],
+ [/Group|members|Consolidated/i,person+' M17 4q6 3 0 7m2 3q4 2 4 7'],
  [/Individual|Enroll/,person],
  [/shirt/i,'M8 3L2 6L4 11L7 10V21H17V10L20 11L22 6L16 3Q12 9 8 3Z'],
  [/Print/,'M6 8V3h12v5M6 18H2V8h20v10h-4M6 14h12v8H6zM18 11h1'],
@@ -497,5 +491,6 @@ function thermal(rows){
   }).join('')+footer+'</article>'
 }
 
+setupUI()
 decorate(el('menu'))
 home()

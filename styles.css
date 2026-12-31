@@ -123,3 +123,64 @@ article hr { margin:4px 0 }
  .transaction .item span { flex-basis:100%; min-width:0 }
  .transaction .item b { margin:0 }
 }
+
+/* Navigation and teacher controls */
+#menuToggle { position:relative; z-index:4 }
+#menuToggle summary { list-style:none; cursor:pointer; font-size:21px; display:grid; place-items:center; width:45px; height:44px; background:white; border:1px solid #dedfec; border-radius:13px }
+#menuToggle summary::-webkit-details-marker { display:none }
+#menu { position:absolute; top:calc(100% + 7px); left:0; padding:7px; width:192px; border:1px solid #dedfec; background:white; border-radius:16px; box-shadow:0 14px 36px #28274826 }
+#menu button { display:block; width:100%; text-align:left; border:0; padding:10px 12px; font-size:15px }
+button:disabled { cursor:not-allowed; opacity:.48 }
+#menu button:not(:disabled):hover { background:#eeebff }
+.pageNav { justify-content:space-between; margin-bottom:18px; gap:4px }
+#portrait { width:82px; height:82px; object-fit:cover; border-radius:50% }
+#roster { max-height:260px; overflow:auto; margin:12px 0; border:1px solid #8785bb50; border-radius:12px }
+#roster label { margin:0; padding:7px 10px; cursor:pointer }
+#roster label:has(input:checked) { background:#9992eb26 }
+input[type=checkbox] { accent-color:#6454aa }
+.transaction .item .badge { min-width:0; display:inline-block; padding:3px 9px; margin:2px 4px; border-radius:20px; font-size:12px; line-height:1.4; font-weight:700 }
+.badge.partial { background:#ffeb9d; color:#664510 }
+.badge.released { background:#e1d5ff; color:#4b3581 }
+.badge.paid { background:#a8e7c7; color:#104830 }
+.deleteTeacher { color:#a32442 }
+#popup { max-width:calc(100% - 28px); width:400px; max-height:88vh; text-align:center; padding:26px; box-shadow:0 24px 90px #17133340 }
+#popup::backdrop { backdrop-filter:blur(7px); background:#16153266 }
+#popup[open],#menuToggle[open] #menu { animation:appear .16s ease-out }
+#popup.leaving { animation:appear .12s reverse both }
+@keyframes appear { from { opacity:0; transform:translateY(-5px) scale(.98) } to { opacity:1; transform:none } }
+@media(prefers-reduced-motion:reduce){ #popup[open],#menuToggle[open] #menu { animation:none } }
+#popup .symbol { width:48px; padding:11px; stroke:currentColor; stroke-width:2; fill:none; stroke-linecap:round; stroke-linejoin:round; border-radius:50%; color:#514292; background:#ebe6ff }
+#popup.danger .symbol { background:#ffe5de; color:#b12943 }
+#popup.success .symbol { background:#d7f3e8; color:#12643f }
+#promptText { white-space:pre-line; max-height:42vh; overflow:auto; margin-bottom:20px; font-size:15px; line-height:1.65 }
+.response { display:flex; gap:10px }
+.response button { text-align:center; padding:10px 6px; margin:0 }
+#popup.danger #cancelPrompt + button { background:#ac2742; color:white }
+@media(max-width:520px){
+ .pageNav button { font-size:14px; padding:11px 9px }
+ .pageNav svg { width:16px; margin-right:5px }
+ #teacherList .card span { width:100% }
+ #teacherList .right { margin:0 }
+ #portrait + label { max-width:100% }
+}
+@media screen {
+ body::before { content:""; position:fixed; inset:0; pointer-events:none; z-index:-1; background:url('./equations.svg') repeat center top; opacity:.055 }
+ body { min-height:100vh }
+ :root[data-theme=dark] { color-scheme:dark }
+ [data-theme=dark] body { background:#161827; color:#f3f2ff }
+ [data-theme=dark] body::before { filter:brightness(0) invert(1); opacity:.05 }
+ [data-theme=dark] :is(header,fieldset,hr) { border-color:#424664 }
+ [data-theme=dark] :is(button,input,select,form,.card,dialog,article,#menu,#menuToggle summary) { background:#24283c; color:#f3f2ff; border-color:#41455e }
+ [data-theme=dark] :is(input,select) { background:#191d2d }
+ [data-theme=dark] :is(p,small) { color:#bdc2dd }
+ [data-theme=dark] .primary { background:#bcb3ff; color:#1d1638 }
+ [data-theme=dark] #menu button:not(:disabled):hover { background:#393957 }
+ [data-theme=dark] .actions button:first-child,[data-theme=dark] .mint { background:#1f483f }
+ [data-theme=dark] .actions button:nth-child(2),[data-theme=dark] .peach { background:#573a35 }
+ [data-theme=dark] .actions button:nth-child(3) { background:#403965 }
+ [data-theme=dark] .actions svg { background:#ffffff1f }
+ [data-theme=dark] .transaction .item { background:transparent; border-color:transparent }
+ [data-theme=dark] .transaction .item small { color:#e4e3ef }
+ [data-theme=dark] :is(.trash,.deleteTeacher) { color:#ffafbb; background:#462735 }
+}
+@media print { #popup,header { display:none!important } }

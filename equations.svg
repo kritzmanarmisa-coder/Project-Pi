@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="690" height="520" viewBox="0 0 690 520">
+ <g font-family="Georgia,serif" font-style="italic" fill="#443784" font-size="23">
+  <text transform="translate(33 84) rotate(-12)">x² + y² = r²</text>
+  <text transform="translate(305 60) rotate(8)" font-size="32">∫ f(x) dx</text>
+  <text transform="translate(577 99) rotate(-5)" font-size="49">π</text>
+  <text transform="translate(120 198) rotate(8)" font-size="29">√x</text>
+  <text transform="translate(363 201) rotate(-13)">a² + b² = c²</text>
+  <text transform="translate(24 322) rotate(-4)" font-size="35">∑</text>
+  <text transform="translate(214 297) rotate(12)">sin² θ + cos² θ = 1</text>
+  <text transform="translate(521 300) rotate(-8)" font-size="27">E = mc²</text>
+  <text transform="translate(70 431) rotate(11)">y = mx + b</text>
+  <text transform="translate(370 454) rotate(-6)" font-size="50">∞</text>
+  <text transform="translate(591 430) rotate(12)">Δx</text>
+ </g>
+</svg>

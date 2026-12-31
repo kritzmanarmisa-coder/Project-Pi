@@ -1,6 +1,6 @@
 # PROJECT: Pi
 
-A browser-based club treasury app for the Mathematics Department. It handles individual and group payments, cash-out vouchers and annual T-shirt orders. Amounts are in Philippine pesos. Financial Report is a placeholder.
+A browser-based club treasury app for the Mathematics Department. It handles individual and group payments, cash-out vouchers and annual T-shirt orders. Amounts are in Philippine pesos. Financial Report is hidden until it is configured.
 
 ## Run locally
 
@@ -8,7 +8,7 @@ Open **index.html** in a browser or use **Start-Pi.bat** on Windows. Keep all fi
 
 ## Publish with GitHub Pages
 
-1. Extract the ZIP and upload its contents to the top level of a GitHub repository. Keep index.html at the root alongside styles.css, app.js, exports.js and templates.js.
+1. Extract the ZIP and upload its contents to the top level of a GitHub repository. Keep index.html at the root alongside styles.css, equations.svg, interface.js, app.js, exports.js and templates.js.
 2. Commit the files to main. Under Settings → Pages, choose Deploy from a branch, select main and /(root), then save.
 3. Open the published Pages URL. The repository view shows this README.
 
@@ -23,14 +23,13 @@ Before moving from a local file to Pages, export your data from the original app
 
 
 1. Extract the ZIP to a permanent folder. On Windows double-click Start-Pi.bat
-   or open index.html in Edge or Chrome. The HTML contains the entire app
-   and source. No server, login, installation or internet is required.
+   or open index.html in Edge or Chrome. Keep all extracted files together. No server, login, installation or internet is required.
 2. On mobile, extract and open index.html with a browser that permits
    local JavaScript and persistent storage. File viewers and some mobile
    browsers (especially iOS previews) may block these features.
-3. Test before live use. In Menu > Backup & restore, export the empty database.
+3. Test before live use. In ☰ > Settings > Backup & restore, export the empty database.
    Enroll two test members, reload to verify persistence, try both group
-   modes, print a sample, download a PDF, then restore the empty backup
+   receipt layouts, print a sample, download a PDF, then restore the empty backup
    BEFORE entering real records. Use a separate test profile to avoid reserving real reference numbers.
 4. Keep the same browser profile and file path. Never use private mode.
    Data lives in browser local storage, not inside the HTML or ZIP.
@@ -39,8 +38,8 @@ Before moving from a local file to Pages, export your data from the original app
    Backups contain readable personal information. Store them privately.
    Use one device at a time. Transfer the latest JSON manually and restore
    before continuing elsewhere. Restore replaces everything, without merging.
-5. Receive > Group Payment uses enrolled members. Shared means the same
-   amount PER PERSON. Per member allows different amounts and purposes.
+5. Receive > Group Payment uses enrolled members. One amount and
+   purpose apply to each selected teacher.
    One source and date apply per batch. Switch between consolidated and
    individual previews. Separate receipts download as pages of one PDF.
    History filters apply to transactions, including whole matching groups.
@@ -75,8 +74,18 @@ Before moving from a local file to Pages, export your data from the original app
 
 ## Version 3.4 · Transactions and exports
 
-- Back up first and update the complete folder, including exports.js. Keep your original browser profile and address. Reload the page after upgrading.
+- Back up first and update the complete folder, including exports.js, interface.js and equations.svg. Keep your original browser profile and address. Reload the page after upgrading.
 - The home dashboard and Transaction history cover general transactions only. Green indicates a payment and peach indicates cash-out. Download PDF produces a US Letter receipt. The thermal Print Receipt action is unchanged.
-- Manage T-shirts shows the five latest entries by save order for the selected year. Use View All Transactions or search to see older records. Filters and filtered Excel exports apply to the whole year. Green means fully paid, yellow means partial, purple means released and peach means cash-out.
+- Manage T-shirts shows the five latest entries by save order for the selected year. Use View All Transactions or search to see older records. Filters and filtered Excel exports apply to the whole year. Mint rows are requests and peach rows are cash-outs. The badge shows the payment or release status.
 - Use the red trash icon to remove a record. Review the reference carefully. Deleting a group removes every member in the transaction. Deleting a shirt order removes its payment history. There is no undo. The sequence stays reserved in this installation and its new backups.
 - In Manage T-shirts → Summary, Detailed records downloads the five-sheet Letter workbook with six pie charts. Chart source figures appear to the right of the printable financial summary and on Size Distribution. Charts with no positive values have no slices. Sales and payment history represent different measures and should not be added together.
+
+
+## Version 3.5
+
+- Export a backup in your previous version before updating. Replace the full project folder contents, then reopen the same address in the same browser profile. Press Ctrl + F5 to reload cached files on Windows.
+- Open ☰ at top left. Profile edits are local and do not change the dashboard greeting or receipts. Members manages teachers by full name and grade (7–12). Settings contains the theme, printer paper size and backup controls. Logout is disabled because this version has no login.
+- Select View all on the homepage to access general transaction history. On deeper pages, Go Back to Home appears beside Back unless a home action already exists.
+- In Group Payment, filtering keeps existing selections. Select all and Deselect all affect only visible teachers. Clear filters before deselecting everyone. Confirm the names and total before saving. Older group records retain their original individual amounts.
+- Shirt requests keep their mint background. Look for a green Fully paid, yellow Partial payment or purple Released badge. Cash-outs stay peach.
+- In-app prompts use centered dialogs. Printing and selecting files still use your device's own windows.
