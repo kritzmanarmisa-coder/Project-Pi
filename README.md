@@ -53,8 +53,15 @@ Before moving from a local file to Pages, export your data from the original app
    The Financial Report menu entry is reserved for future requirements.
 7. Windows USB printing uses the browser print dialog. Install the matching
    printer driver, connect USB and verify the Windows test page first.
-   Choose PT-210 in print preview, matching 57/58 mm roll form, margins none,
+   Choose PT-210 in print preview, matching 57 mm roll form, margins none,
    headers/footers off and 100% scale. Use a long enough driver page length.
    The PT-210 preset uses 48 mm content. For another printer accepting
    67 mm paper, choose Paper size > 67 mm (62 mm content). Check preview.
    For short bond paper use Excel > Print on Letter (8.5 x 11 inches).
+
+## Receipt update
+
+- Back up before replacing files. Reuse the same browser, address and port to access existing records. If you move the app, restore the backup on the new, empty installation.
+- New references follow PI-YYYY-00001, based on the selected date. All transaction types share a sequence in this browser. Separate group copies share the batch reference and show a member number. Further shirt payments receive their own references. Existing references remain valid. Independent devices and older backups can reuse numbers.
+- Use the menu to enroll members. For custom purposes choose Others. After confirming a transaction, select Print Receipt. Reopen a transaction from history to reprint.
+- Use a 57 × 40 mm thermal roll with the PT-210. Set the driver to continuous receipt paper, 100% scale, no margins or headers. The 48 mm text area allows for the printer's printable width. Receipt length follows the content. For a dry run use Print Receipt and cancel the dialog.

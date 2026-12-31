@@ -61,3 +61,25 @@ hr { border-color:black}
 @page { margin:0}
 }
 
+
+button svg { width:20px; height:20px; vertical-align:middle; margin-right:8px; flex-shrink:0 }
+.tools { margin:12px 0; }
+.tools button { min-height:52px; }
+.tools .primary { background:#403875; color:white }
+article { white-space:normal; line-height:1.25 }
+article b { font-size:inherit }
+article .total { border-block:1px dashed; margin:4px 0; padding:3px 0; font-weight:bold }
+article hr { margin:4px 0 }
+@media(max-width:520px){
+ .tools button { font-size:14px; padding:8px 4px }
+ .tools svg { display:block; margin:0 auto 4px }
+ .item { flex-wrap:wrap }
+ .item span { flex:1; min-width:120px }
+}
+@media print {
+ body,main { padding:0!important; margin:0!important; width:100% }
+ #paper,article { color:black; background:white }
+ article { width:var(--roll,48mm); font:8pt/1.2 Arial,sans-serif; margin:0 auto; border-radius:0; padding:1mm 0 }
+ article .line,article .total,article center { break-inside:avoid }
+ article .total { font-size:9pt }
+}

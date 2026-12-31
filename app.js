@@ -7,7 +7,7 @@ const el=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&a
 let year=yearNow,db,raw
 try{
   raw=localStorage.getItem(key);
-  db=JSON.parse(raw)||{version:1,members:[],records:[],prices:{},roll:58};
+  db=JSON.parse(raw)||{version:1,members:[],records:[],prices:{},roll:57};
   localStorage.setItem(key,JSON.stringify(db));
   raw=JSON.stringify(db)
 }catch{
@@ -30,22 +30,23 @@ function save(d){
 }
 
 function page(title,html,back='home()'){
-  el('app').innerHTML=(back?btn('‹ Back',back)+'<br><br>':'')+'<h1>'+esc(title)+'</h1>'+html;
+  el('app').innerHTML=(back?btn('Back',back)+'<br><br>':'')+'<h1>'+esc(title)+'</h1>'+html;
+  decorate(el("app"))
   scrollTo(0,0)
 }
 
 function actions(a){
-  return '<div class=actions>'+a.map(([s,f],i)=>`<button onclick="${f}"><svg viewBox="0 0 24 24" fill=none stroke=currentColor stroke-width=2 stroke-linejoin=round><path d="${['M19 5L5 19M5 6V19H18','M5 19L19 5M6 5H19V18','M8 3L2 6L4 11L7 10V21H17V10L20 11L22 6L16 3Q12 9 8 3Z'][i]}"/></svg>${s}</button>`).join('')+'</div>'
+  return '<div class=actions>'+a.map(([s,f],i)=>`<button onclick="${f}">${s}</button>`).join('')+'</div>'
 }
 const general=()=>db.records.filter(r=>!r.year),annual=()=>db.records.filter(r=>r.year===year),stat=(s,v)=>'<div class=card><small>'+s+'</small><strong>'+v+'</strong></div>',paid=r=>r.pay?sum(r.pay,p=>p.amount):r.amount,due=r=>r.amount-paid(r),qty=r=>sum(r.q,x=>x),sizeText=r=>sizes.map((s,i)=>r.q[i]?s+' × '+r.q[i]:'').filter(Boolean).join(', ')
 
 function home(){
   let a=general();
-  page('Mathematics Department',`<p>Kritzman E. Armisa · Treasurer</p><div class=grid>${stat('Total received',php(sum(a,r=>r.out?0:r.amount)))}${stat('Total cash-out',php(sum(a,r=>r.out?r.amount:0)))}</div>`+actions([['Receive','receive()'],['Cash-out','entry(1)'],['Manage T-shirts','shirts()']])+'<div class=row><h2>Recent transactions</h2>'+btn('View all','historyView()','right')+'</div>'+list(a.slice(-5)), '')
+  page('Welcome, Kritzman E. Armisa!',`<div class=grid>${stat('Total Received',php(sum(a,r=>r.out?0:r.amount)))}${stat('Total Cash-out',php(sum(a,r=>r.out?r.amount:0)))}</div>`+actions([['Receive','receive()'],['Cash-out','entry(1)'],['Manage T-shirts','shirts()']])+'<div class=row><h2>Recent transactions</h2>'+btn('View all','historyView()','right')+'</div>'+list(a.slice(-5)), '')
 }
 
 function receive(){
-  page('Receive',actions([['Individual Payment','entry()'],['Group Payment','entry(2)']])+btn('Manage members','members()'))
+  page('Receive',actions([['Individual Payment','entry()'],['Group Payment','entry(2)']]))
 }
 
 function members(){
@@ -75,11 +76,11 @@ function values(f){
   }
   return o
 }
-const nameBox=()=>field('full','Name','text','','required list=people')+'<datalist id=people>'+db.members.map(m=>'<option value="'+esc(m.full)+'">'+esc(m.grade)+'</option>').join('')+'</datalist>',dateBox=(y=false)=>field('date','Date','date',y&&year!==yearNow?year+'-01-01':today(),y?`required min="${year}-01-01" max="${year}-12-31"`:'required'),details=(i='')=>amount('amount'+i)+field('purpose'+i,'Purpose')+field('note'+i,'Description (optional)','text','',''),submit='<button class=primary>Review & save</button>'
+const nameBox=()=>field('full','Name','text','','required list=people')+'<datalist id=people>'+db.members.map(m=>'<option value="'+esc(m.full)+'">'+esc(m.grade)+'</option>').join('')+'</datalist>',dateBox=(y=false)=>field('date','Date','date',y&&year!==yearNow?year+'-01-01':today(),y?`required min="${year}-01-01" max="${year}-12-31"`:'required'),details=(i='')=>amount('amount'+i)+purposeField(i)+field('note'+i,'Description (optional)','text','',''),submit='<button class=primary>Review & save</button>'
 
 function entry(k=0){
   let group=k===2,y=k===3;
-  if(group&&!db.members.length)return page('Group Payment','<p>Enroll members to start a group payment.</p>'+btn('Manage members','members()'),'receive()')
+  if(group&&!db.members.length)return page('Group Payment','<p>Open ☰ → Manage members to enroll your first group.</p>','receive()')
   page(['Individual Payment','Cash-out','Group Payment','T-shirt cash-out · '+year][k],`<form onsubmit="record(event,${k})"><div class="grid fields">${dateBox(y)+source()}</div>`+(group?select('mode','Group details',['Shared','Per member'])+'<fieldset style="min-width:0" id=shared>'+details()+'</fieldset><p>Shared amounts apply to each checked member.</p>'+db.members.map((m,i)=>`<label><input type=checkbox name="pick${i}"> ${esc(m.full)} · ${esc(m.grade)}</label><fieldset style="min-width:0" hidden disabled id="part${i}">${details(i)}</fieldset>`).join(''):' '+nameBox()+details())+submit+'</form>',y?'shirts()':group||!k?'receive()':'home()')
   if(group){
     let f=document.querySelector('form');
@@ -97,7 +98,7 @@ function record(e,k){
   if(!v)return;
   let items=[];
   function add(full,i='',grade=''){
-    items.push({full,grade,amount:money(v['amount'+i]),purpose:v['purpose'+i],note:v['note'+i]})
+    items.push({full,grade,amount:money(v['amount'+i]),purpose:v['purpose'+i]==='Others'?v['custom'+i]:v['purpose'+i],note:v['note'+i]})
   }
   if(k===2)db.members.forEach((m,i)=>{
     if(v['pick'+i])add(m.full,v.mode==='Shared'?'':i,m.grade)
@@ -108,7 +109,8 @@ function record(e,k){
 
 function commit(r){
   let a=db.records;
-  r.id='PI-'+Date.now().toString(36).toUpperCase();
+  r.id=nextReference(r.date);
+  if(!r.id)return;
   r.time=new Date().toLocaleTimeString('en-GB');
   let dup=a.some(x=>x.year===r.year&&x.date===r.date&&x.out===r.out&&x.amount===r.amount&&title(x)===title(r));
   if(confirm((dup?'Possible duplicate!\n':'')+kind(r)+' · '+r.date+' · '+r.source+'\n'+(r.items?r.items.map(x=>x.full+' · '+x.purpose+' '+php(x.amount)).join('\n'):r.full+' · '+sizeText(r)+'\nPaid '+php(paid(r)))+'\nTotal '+php(r.amount)+'\nSave transaction?')&&save({...db,records:[...a,r]}))receipt(a.length)
@@ -116,7 +118,7 @@ function commit(r){
 const title=r=>r.full||r.items.map(x=>x.full).join(', '),kind=r=>r.pay?'Shirt request':r.out?'Cash-out':'Payment'
 
 function list(a){
-  return [...a].reverse().map(r=>`<button class=item onclick="receipt(${db.records.indexOf(r)})"><span>${esc(title(r))}<small>${r.date} · ${kind(r)} · ${r.pay?(due(r)?php(due(r))+' due':r.release?'Released':'Ready'):esc(r.items[0].purpose)}</small></span><b>${php(r.amount)}</b></button>`).join('')||'<p class=card>No transactions to show.</p>'
+  return [...a].reverse().map(r=>`<button class=item onclick="receipt(${db.records.indexOf(r)})"><span>${esc(title(r))}<small>${r.date} · ${r.id} · ${flow(r)}<br>${kind(r)} · ${r.pay?(due(r)?php(due(r))+' due':r.release?'Released':'Ready'):esc(r.items[0].purpose)}</small></span><b>${php(r.amount)}</b></button>`).join('')||'<p class=card>No transactions to show.</p>'
 }
 let filtered=[]
 
@@ -126,8 +128,8 @@ function filters(y){
 
 function filterRows(f,y){
   let v=Object.fromEntries(new FormData(f));
-  filtered=(y?annual():general()).filter(r=>(!v.start||r.date>=v.start)&&(!v.end||r.date<=v.end)&&(v.type==='All'||kind(r)===v.type||r.pay&&v.type===(due(r)?'Unpaid':r.release?'Released':'Ready'))&&(v.method==='All'||(r.pay?r.pay.some(p=>p.source===v.method):r.source===v.method))&&(JSON.stringify(r)+(r.pay?sizeText(r):'')).toLowerCase().includes(v.search.toLowerCase()));
-  el('results').innerHTML=list(filtered)
+  filtered=(y?annual():general()).filter(r=>(!v.start||r.date>=v.start)&&(!v.end||r.date<=v.end)&&(v.type==='All'||kind(r)===v.type||r.pay&&v.type===(due(r)?'Unpaid':r.release?'Released':'Ready'))&&(v.method==='All'||(r.pay?r.pay.some(p=>p.source===v.method):r.source===v.method))&&(flow(r)+JSON.stringify(r)+(r.pay?sizeText(r):'')).toLowerCase().includes(v.search.toLowerCase()));
+  el('results').innerHTML=list(filtered);decorate(el('results'))
 }
 
 function historyView(){
@@ -175,7 +177,8 @@ function updateOrder(e,i,release){
     let amount=money(v.amount);
     if(amount>due(r))return alert('Payment exceeds balance.');
     if(!confirm((r.pay.some(p=>p.date===v.date&&p.amount===amount)?'Possible duplicate. ':'')+'Collect '+php(amount)+' from '+r.full+'?'))return;
-    r.pay.push({...v,amount})
+    const id=nextReference(v.date); if(!id)return;
+    r.pay.push({...v,amount,id})
   }
   if(save(d))receipt(i)
 }
@@ -183,23 +186,28 @@ let copies=[]
 
 function receipt(i,mode='Together'){
   let r=db.records[i],group=r.items?.length>1
+  if(r.year)year=r.year
   copies=(group&&mode==='Separate'?r.items.map(x=>[x]):[r.items]).map((items,j)=>{
-    let rows=[['Mathematics Department',r.pay?'T-shirt order':r.out?'Cash-out voucher':'Payment receipt'],['Reference',r.id+(mode==='Separate'?'-'+(j+1):'')],['Date',r.date+' '+r.time]]
+    let rows=[['Mathematics Department',r.pay?'T-shirt order':r.out?'Cash-out voucher':'Payment receipt'],['Reference No',r.id],['Direction',flow(r)],['Date',r.date],['Time',r.time]]
+    if(mode==='Separate')rows.push(['Member',String(j+1)+' of '+r.items.length])
     if(r.year)rows.push(['Shirt year',String(r.year)])
     if(r.pay){
       rows.push(['Name',r.full],['Sizes',sizeText(r)],['Quantity',String(qty(r))],['Unit price',r.price/100],['Total',r.amount/100]);
-      r.pay.forEach(p=>rows.push([p.date+' · '+p.source,p.amount/100],['Received by',p.by]));
+      r.pay.forEach(p=>rows.push(...(p.id?[['Payment ref',p.id]]:[]),[p.date+' · '+p.source,p.amount/100],['Received by',p.by]));
       rows.push(['Paid',paid(r)/100],['Balance',due(r)/100],...(due(r)?[['Partial payment','Collect the remaining balance before releasing the shirt.'],['Date paid','________________'],['Received by','________________']]:[['Fully paid','Okay to Release']]),['Release',r.release||'Pending'])
     }
 else{
-      rows.push(['Source',r.source]);
-      items.forEach(x=>rows.push(['Name',x.full+(x.grade?' · '+x.grade:'')],['Purpose',x.purpose],...(x.note?[['Description',x.note]]:[]),['Amount',x.amount/100]));
-      rows.push(['Total',sum(items,x=>x.amount)/100])
+      
+      items.forEach(x=>rows.push(['Name',x.full+(x.grade?' · '+x.grade:'')],['Purpose',x.purpose],...(x.note?[['Description',x.note]]:[]),...(items.length>1?[['Amount',x.amount/100]]:[])));
+      rows.push(['Source',r.source],['Total',sum(items,x=>x.amount)/100])
     }
     return rows.concat([['Treasurer','Kritzman E. Armisa'],['Signature','________________']])
   })
-  page('Receipt preview','<div class=row>'+btn('Print · '+db.roll+' mm','print()','primary')+btn('Excel · Letter','exportCopies()')+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+copies.map(rows=>'<article>'+rows.map(([k,v],n)=>!n?'<center>'+k+'<br>'+v+'</center><hr>':(k==='Total'?'<hr>':'')+esc(k)+'<br><b>'+(typeof v==='number'?php(Math.round(v*100)):esc(v))+'</b>').join('\n')+'</article>').join('')+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
-  document.documentElement.style.setProperty('--roll',db.roll===58?'48mm':'62mm')
+  const again=r.pay?'order()':r.out?(r.year?'entry(3)':'entry(1)'):'receive()'
+  page('Receipt preview','<div class="grid tools">'+btn('Print Receipt','window.print()','primary')+
+    btn('Download Excel','exportCopies()')+btn('New Transaction',again)+btn('Return to Home','home()')+
+    '</div><div class=row>'+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+copies.map(thermal).join('')+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
+  document.documentElement.style.setProperty('--roll',db.roll===67?'62mm':'48mm')
 }
 let report
 
@@ -216,7 +224,7 @@ function summary(){
 }
 
 function settings(i=-1){
-  page('Receipt paper',`<div class=card><p>Choose the matching paper in the Windows print dialog. Use 100% scale, no margins and no headers or footers.</p><label>Thermal width<select onchange="save({...db,roll:+this.value})"><option value=58>PT-210 · 58 mm (48 mm print)</option><option value=67 ${db.roll===67?'selected':''}>67 mm · compatible printers only</option></select></label></div>`,i<0?'home()':'receipt('+i+')')
+  page('Receipt paper',`<div class=card><p>For the PT-210 select 57 mm roll paper. The 40 mm roll diameter does not set the receipt length. Choose the matching paper in the Windows print dialog. Use 100% scale, no margins and no headers or footers.</p><label>Thermal width<select onchange="save({...db,roll:+this.value})"><option value=57>PT-210 · 57 × 40 mm (48 mm print)</option><option value=67 ${db.roll===67?'selected':''}>67 mm · compatible printers only</option></select></label></div>`,i<0?'home()':'receipt('+i+')')
 }
 
 function download(data,name,type){
@@ -238,7 +246,7 @@ async function restore(file){
   if(!file)return;
   try{
     let d=JSON.parse(await file.text());
-    if(d.version!==1||![58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-[A-Z0-9]+$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-[0-9]{5})$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
     if(confirm('Replace ALL current records with '+d.records.length+' transactions and '+d.members.length+' members?')&&save(d))home()
   }catch{
     alert('Invalid backup file.')
@@ -281,19 +289,85 @@ function xlsx(rows,t,name,archive){
 async function exportCopies(){
   if(copies.length===1)return xlsx(copies[0],0,copies[0][1][1]);
   let files={};
-  for(let rows of copies)files[rows[1][1]+'.xlsx']=new Uint8Array(await xlsx(rows,0,'',true).arrayBuffer());
+  for(let [index,rows] of copies.entries())files[rows[1][1]+'-member-'+(index+1)+'.xlsx']=new Uint8Array(await xlsx(rows,0,'',true).arrayBuffer());
   download(zip(files),'Receipts.zip','application/zip')
 }
 
 function ledger(a){
   if(!a.length)return alert('No records selected.');
-  let rows=[['PROJECT: Pi',a[0].year?'Shirts '+a[0].year:'General','Amounts in PHP'],['Reference','Date / time','Name','Type','Amount','Source','Purpose / sizes','Details']]
+  let rows=[['PROJECT: Pi',a[0].year?'Shirts '+a[0].year:'General','Amounts in PHP'],['Reference','Date / time','Name','Type / direction','Amount','Source','Purpose / sizes','Details']]
   for(let r of a){
     if(r.pay){
       rows.push([r.id,r.date+' '+r.time,r.full,'Sale',r.amount/100,'',sizeText(r),r.release?'Released '+r.release:'Due '+php(due(r))]);
-      for(let p of r.pay)rows.push([r.id,p.date,r.full,'Collected',p.amount/100,p.source,'Received by',p.by])
-    }else for(let x of r.items)rows.push([r.id,r.date+' '+r.time,x.full,kind(r),x.amount/100,r.source,x.purpose,x.note])
+      for(let p of r.pay)rows.push([p.id||r.id,p.date,r.full,p.amount?'INFLOW – PAYMENT RECEIVED':'Unpaid',p.amount/100,p.source,'Received by',p.by])
+    }else for(let x of r.items)rows.push([r.id,r.date+' '+r.time,x.full,flow(r),x.amount/100,r.source,x.purpose,x.note])
   }
   xlsx(rows,1,'Records-'+today())
 }
+const categories=['Hospital Aid','Death Aid','Labor','Foods','Materials','Refund','Gifts','Others']
+function purposeField(i){
+  return `<label>Purpose<select name="purpose${i}" required onchange="toggleCustom(this)">
+    <option value="">Choose a purpose</option>${options(categories)}</select></label>
+    <label hidden>Custom purpose<input name="custom${i}" required disabled maxlength="140"></label>`
+}
+function toggleCustom(select){
+  const label=select.parentElement.nextElementSibling
+  label.hidden=label.firstElementChild.disabled=select.value!=='Others'
+  if(!label.hidden)label.firstElementChild.focus()
+}
+function flow(r){
+  if(r.pay&&!paid(r))return 'UNPAID – NO PAYMENT RECEIVED'
+  return r.out?'OUTFLOW – PAYMENT RELEASED':'INFLOW – PAYMENT RECEIVED'
+}
+function nextReference(date){
+  const prefix='PI-'+date.slice(0,4)+'-'
+  let last=0
+  for(const r of db.records){
+    for(const ref of [r.id,...(r.pay||[]).map(p=>p.id)]){
+      if(ref?.startsWith(prefix))last=Math.max(last,Number(ref.slice(prefix.length)))
+    }
+  }
+  if(last>=99999||!Number.isFinite(last)){alert('No reference numbers available for this year.');return}
+  return prefix+String(last+1).padStart(5,'0')
+}
+const hand='M2 14h4v7H2z M6 15l5-2 5 1q2 2-1 3h-4 M15 17l6-3q3 1 0 3l-7 5-8-2'
+const person='M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21q0-7 8-7t8 7'
+const icons=[
+ [/^Receive$|Record payment/,hand+' M12 2v8m-4-4 4 4 4-4'],
+ [/Cash-out/,hand+' M12 10V2m-4 4 4-4 4 4'],
+ [/Group|members|Consolidated/,person+' M17 4q6 3 0 7m2 3q4 2 4 7'],
+ [/Individual|Enroll/,person],
+ [/shirt/i,'M8 3L2 6L4 11L7 10V21H17V10L20 11L22 6L16 3Q12 9 8 3Z'],
+ [/Print/,'M6 8V3h12v5M6 18H2V8h20v10h-4M6 14h12v8H6zM18 11h1'],
+ [/Excel|Detailed/,'M4 3h16v18H4zM4 9h16M4 15h16M10 9v12'],
+ [/Summary|Financial/,'M10 3a9 9 0 1 0 11 11H10zM14 2v8h8q-1-7-8-8z'],
+ [/save/i,'M3 3h15l3 3v15H3zM7 3v6h10V3M7 21v-8h10v8'],
+ [/Home|Dashboard/,'M2 11l10-9 10 9M5 9v12h14V9M10 21v-7h4v7'],
+ [/^Back$/,'M20 12H4m7-7-7 7 7 7'],
+ [/New/,'M12 4v16M4 12h16'],
+ [/Backup|Export/,'M12 2v13m-5-5 5 5 5-5M3 16v5h18v-5'],
+ [/Settings|Paper/,'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z'],
+ [/Remove|Close/,'M5 5l14 14M19 5 5 19'],
+ [/released/,'M3 12l6 6L21 5'],
+ [/history|View all/,'M4 7a9 9 0 1 1-1 9M4 2v6h6M12 7v6l4 2'],
+ [/./,'M5 2h14v20l-4-2-3 2-3-2-4 2zM9 8h6M9 13h6']
+]
+function decorate(root){
+  for(const b of root.querySelectorAll('button')){
+    if(b.querySelector('svg'))continue
+    const text=b.classList.contains('item')?'Receipt':b.textContent.trim()
+    const path=icons.find(([re])=>re.test(text))[1]
+    b.insertAdjacentHTML('afterbegin',`<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${path}"/></svg>`)
+  }
+}
+function thermal(rows){
+  return '<article>'+rows.map(([label,value],i)=>{
+    if(!i)return '<center>MATHEMATICS DEPARTMENT<br>'+value.toUpperCase()+'</center>'
+    if(label==='Direction')return '<center>'+value+'</center><hr>'
+    const display=typeof value==='number'?'PHP '+php(Math.round(value*100)).slice(1):esc(value)
+    return '<div class="'+(label==='Total'?'total':'line')+'"><b>'+esc(label)+':</b> '+display+'</div>'
+  }).join('')+'</article>'
+}
+
+decorate(el('menu'))
 home()
