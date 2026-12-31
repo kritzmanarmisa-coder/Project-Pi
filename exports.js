@@ -163,6 +163,58 @@ function receiptPDF(receipts){
       textAt(506,752,9,'Page '+(pages.length+1))
       pages.push(stream)
     }
+    if(rows[1][0]==='Receipt No.'){
+      // Align the group header using Helvetica Bold glyph widths.
+      function centerLine(value,top,size){
+        const widths=[722,722,722,722,667,611,778,722,278,556,722,611,833,722,778,667,778,722,667,611,722,667,944,667,667,611]
+        const width=Array.from(value).reduce((a,c)=>a+(widths[c.charCodeAt(0)-65]||({' ':278,'.':278,':':333,'-':333,'i':278,'t':333,'o':611,'p':611})[c]||556),0)
+        textAt(306-size*width/2000,top,size,value,true)
+      }
+      const rule=top=>rect(52,top,508,1,'.42 .47 .53')
+      function groupStart(){
+        stream=''
+        centerLine('MATHEMATICS DEPARTMENT',60,15)
+        centerLine('PAYMENT RECEIPT',84,16)
+        centerLine('Receipt No.: '+rows[1][1],106,12)
+        centerLine('INFLOW – PAYMENT RECEIVED',127,12)
+        rule(142)
+        y=166
+      }
+      function room(h){
+        if(y+h>720){finish();groupStart()}
+      }
+      function fieldLine(label,value){
+        const parts=wrap(String(value))
+        room(parts.length*16+6)
+        textAt(56,y,11,label+':',true)
+        for(const part of parts){textAt(164,y,11,part);y+=16}
+        y+=6
+      }
+      const cash=n=>'PHP '+php(Math.round(n*100)).slice(1)
+      groupStart()
+      fieldLine('Date',receiptDate(rows[3][1]))
+      for(const [label,v] of rows.slice(4,9))fieldLine(label,typeof v==='number'?cash(v):v)
+      function heading(){textAt(56,y,11,'Group Payment of:',true);y+=21}
+      room(46);heading()
+      rows[9][1].forEach((name,i)=>{
+        const parts=wrap(name)
+        if(y+parts.length*16+4>712){finish();groupStart();heading()}
+        textAt(87,y,11,String(rows[9][2]||i+1)+'.')
+        for(const part of parts){textAt(125,y,11,part);y+=16}
+        y+=4
+      })
+      y+=5;room(168)
+      fieldLine(...rows[10])
+      rule(y-5);y+=19
+      textAt(56,y,14,'TOTAL: '+cash(rows[11][1]),true)
+      rule(y+12);y+=40
+      textAt(56,y,12,'RECEIVED BY:',true)
+      y+=22;fieldLine(...rows[13])
+      textAt(56,y+16,11,'Signature:')
+      rect(118,y+17,240,1,'.28 .32 .42')
+      finish()
+      continue
+    }
     start()
     for(const [label,v] of rows.slice(5)){
       const total=label==='Total',signature=label.startsWith('Signature')

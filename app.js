@@ -83,11 +83,14 @@ function record(e,k){
   function add(full,i='',grade=''){
     items.push({full,grade,amount:money(v['amount'+i]),purpose:v['purpose'+i]==='Others'?v['custom'+i]:v['purpose'+i],note:v['note'+i]})
   }
-  if(k===2)db.members.forEach((m,i)=>{
-    if(v['pick'+i])add(m.full,'',gradeLabel(m.grade))
-  });else add(v.full)
+  if(k===2){
+    if(!v.payer?.trim())return warnUser('Enter the name of the payer.')
+    for(const {teachers} of groupRoster())for(const m of teachers){
+      if(v['pick'+m.i])add(m.full,'',m.grade)
+    }
+  }else add(v.full)
   if(!items.length)return warnUser('Select members first.')
-  return commit({items,date:v.date,source:v.source,year:k===3?year:0,out:k===1||k===3,amount:sum(items,x=>x.amount)})
+  return commit({items,...(k===2?{payer:v.payer.trim()}:{}),date:v.date,source:v.source,year:k===3?year:0,out:k===1||k===3,amount:sum(items,x=>x.amount)})
 }
 
 async function commit(r){
@@ -98,6 +101,7 @@ async function commit(r){
   let dup=a.some(x=>x.year===r.year&&x.date===r.date&&x.out===r.out&&x.amount===r.amount&&title(x)===title(r));
   const lines=[kind(r)+(r.batch?' · Batch '+r.batch:'')+' · '+r.date+' · '+r.source]
   if(r.items){
+    if(r.payer)lines.push('Payer: '+r.payer,groupCaption(r))
     lines.push(r.items[0].purpose)
     for(const x of r.items)lines.push(x.full+(x.grade?' · '+x.grade:'')+' · '+php(x.amount))
   }else lines.push(r.full+' · '+sizeText(r),'Paid '+php(paid(r)))
@@ -108,7 +112,8 @@ async function commit(r){
     done('Transaction saved · '+r.id)
   }
 }
-const title=r=>r.full||r.items.map(x=>x.full).join(', '),kind=r=>r.pay?'Shirt request':r.out?'Cash-out':'Payment'
+const groupCaption=r=>'Group Payment · '+r.items.length+(r.items.length===1?' Teacher':' Teachers')
+const title=r=>r.payer||r.full||r.items.map(x=>x.full).join(', '),kind=r=>r.pay?'Shirt request':r.out?'Cash-out':'Payment'
 
 function list(a,origin='summary'){
   return [...a].reverse().map(r=>{
@@ -118,7 +123,7 @@ function list(a,origin='summary'){
     const badge=r.pay?'<span class="badge '+state+'">'+({released:'Released',partial:'Partial payment',paid:'Fully paid'})[state]+'</span>':''
     const detail=r.pay?(due(r)?php(due(r))+' due':sizeText(r)):r.items[0].purpose
     return `<div class="transaction ${tone}">
-      <button class="item" onclick="receipt(${i})"><span>${esc(title(r))} ${badge}<small>${r.date} · ${esc(r.id)} · ${flow(r)}<br>${kind(r)} · ${esc(detail)}</small></span><b>${php(r.amount)}</b></button>
+      <button class="item" onclick="receipt(${i})"><span>${esc(title(r))} ${badge}<small>${r.date} · ${esc(r.id)} · ${flow(r)}<br>${r.payer?groupCaption(r):kind(r)} · ${esc(detail)}</small></span><b>${php(r.amount)}</b></button>
       <button class="trash" type="button" aria-label="Delete ${esc(r.id)}" title="Delete transaction" onclick="deleteTransaction(${i},'${origin}')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
     </div>`
   }).join('')||'<p class=card>No transactions to show.</p>'
@@ -237,10 +242,19 @@ async function updateOrder(e,i,release){
 let copies=[]
 
 function receipt(i,mode='Together'){
-  let r=db.records[i],group=r.items?.length>1
+  let r=db.records[i],group=!!r.payer||r.items?.length>1
   if(r.year)year=r.year
   copies=(group&&mode==='Separate'?r.items.map(x=>[x]):[r.items]).map((items,j)=>{
     let rows=[['Mathematics Department',r.pay?'T-shirt order':r.out?'Cash-out voucher':'Payment receipt'],['Reference No',r.id],['Direction',flow(r)],['Date',r.date],['Time',r.time]]
+    if(r.payer){
+      rows[1][0]='Receipt No.'
+      const first=items[0]
+      rows.push(['Name',r.payer],['Purpose',first.purpose],['Description',first.note||''],
+        ['Amount',first.amount/100],['Group Payment of',items.map(x=>x.full)],['Source',r.source],
+        ['Total',sum(items,x=>x.amount)/100],['RECEIVED BY:',''],['Treasurer','Kritzman E. Armisa'],['Signature',''])
+      if(mode==='Separate')rows[9][2]=j+1
+      return rows
+    }
     if(mode==='Separate')rows.push(['Member',String(j+1)+' of '+r.items.length])
     if(r.year)rows.push(['Shirt year',String(r.year)])
     if(r.pay){
@@ -393,7 +407,7 @@ const icons=[
  [/Profile|Add teacher/,person],
  [/Edit/,'M4 16L16 4l4 4L8 20H4zM13 7l4 4'],
  [/Delete/,'M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15'],
- [/Select all|Deselect all/,'M3 3h18v18H3zM6 12l4 4 8-8'],
+ [/Select all|Deselect all|^Grade /i,'M3 3h18v18H3zM6 12l4 4 8-8'],
  [/Cancel/,'M5 5l14 14M19 5 5 19'],
  [/^Receive$|Record payment/,hand+' M12 2v8m-4-4 4 4 4-4'],
  [/Cash-out/,hand+' M12 10V2m-4 4 4-4 4 4'],
@@ -476,7 +490,19 @@ function shirtSlip(r){
   </article>`
 }
 
+function groupSlip(rows){
+  const cash=v=>'PHP '+php(Math.round(v*100)).slice(1)
+  const line=([key,value])=>'<div class="line"><b>'+esc(key)+':</b> '+esc(typeof value==='number'?cash(value):value)+'</div>'
+  return `<article class="groupSlip"><center>MATHEMATICS DEPARTMENT<br>PAYMENT RECEIPT<br>Receipt No.: ${esc(rows[1][1])}<br>INFLOW – PAYMENT RECEIVED</center><hr>
+    ${line(['Date',receiptDate(rows[3][1])])}${rows.slice(4,9).map(line).join('')}
+    <b>Group Payment of:</b>
+    ${rows[9][1].map((name,i)=>'<div class="teacherName">'+(rows[9][2]||i+1)+'. '+esc(name)+'</div>').join('')}
+    ${line(rows[10])}
+    <div class="signoff"><div class="total">TOTAL: ${cash(rows[11][1])}</div>
+    <b>RECEIVED BY:</b>${line(rows[13])}<div class="handwrite">Signature:<span></span></div></div></article>`
+}
 function thermal(rows){
+  if(rows[1][0]==='Receipt No.')return groupSlip(rows)
   const cashOut=rows.at(-3)?.[0]==='RECEIVED BY:'
   const footer=cashOut?`<div style="break-inside:avoid"><b>RECEIVED BY:</b>
     <div class="line"><b>Name:</b> ${esc(rows.at(-2)[1])}</div>

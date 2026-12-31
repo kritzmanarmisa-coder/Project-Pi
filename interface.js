@@ -154,28 +154,74 @@ async function removeMember(index){
   if(await popupBox('Delete teacher?',db.members[index].full+' will be removed from the checklist. Existing receipts will remain.','Delete','danger')
     &&save({...db,members:db.members.filter((_,i)=>i!==index)})){members();done('Teacher removed.')}
 }
+// Stable order within each grade comes from the directory's full-name sort.
+function groupRoster(){
+  const byGrade=new Map(grades.map(g=>[g,[]]))
+  for(const m of sortedTeachers()){
+    if(!byGrade.has(m.grade))byGrade.set(m.grade,[])
+    byGrade.get(m.grade).push(m)
+  }
+  return Array.from(byGrade,([grade,teachers])=>({grade,teachers}))
+}
 function groupForm(){
-  return `<h2>Select teachers</h2>
+  const groups=groupRoster()
+  return `${field('payer','Name of Payer','text','','required autocomplete="off"')}
+    <p class="payerHint">The payer is counted only if selected below.</p>
+    <h2>Select teachers</h2>
     <div class="grid fields">${teacherFilters()}</div>
-    <div class="row">${btn('Select all','selectTeachers(true)')+btn('Deselect all','selectTeachers(false)')}</div>
-    <small>Selection buttons apply to the teachers shown.</small>
-    <div id="roster">${sortedTeachers().map(m=>`<label data-teacher="${m.i}"><input type="checkbox" name="pick${m.i}"> ${esc(m.full)} · ${esc(m.grade)}</label>`).join('')}</div>
-    <p id="groupCount"></p>
+    <div class="gradeButtons">
+      <button type="button" id="pickAll" aria-pressed="false" onclick="selectTeachers(true)">Select All</button>
+      ${btn('Deselect All','selectTeachers(false)')}
+      ${groups.slice(0,6).map(({grade,teachers},n)=>`<button type="button" id="gradeBtn${n}" aria-pressed="false" onclick="selectGrade(${n})" ${teachers.length?'':'disabled'}>${grade}</button>`).join('')}
+    </div>
+    <small>Select All and Deselect All apply to visible teachers. Grade controls include everyone in that grade, even when filtered.</small>
+    <div id="roster">${groups.map(({grade,teachers},n)=>teachers.length?`
+      <section data-level="${n}">
+        <label class="gradeHeading"><input type="checkbox" oninput="selectGrade(${n},this.checked)"> ${esc(grade)} <small></small></label>
+        ${teachers.map(m=>`<label data-teacher="${m.i}"><input type="checkbox" name="pick${m.i}"> ${esc(m.full)}</label>`).join('')}
+      </section>`:'').join('')}</div>
+    <p id="groupCount" aria-live="polite"></p>
     ${amount('amount','Amount per teacher (₱)')+purposeField('')+field('note','Description (optional)','text','','')}
-    <h3 id="groupTotal"></h3>`
+    <h3 id="groupTotal" aria-live="polite"></h3>`
 }
 function updateGroup(){
-  let selected=0,visible=0
-  for(const row of el('roster').children){
-    const m=db.members[row.dataset.teacher]
-    row.hidden=!matchesTeacher({...m,grade:gradeLabel(m.grade)})
-    if(!row.hidden)visible++
-    if(row.firstElementChild.checked)selected++
+  const root=el('roster')
+  let selected=0,visible=0,shownChecked=0
+  for(const section of root.children){
+    const rows=section.querySelectorAll('[data-teacher]')
+    let count=0,shown=0
+    for(const row of rows){
+      const m=db.members[row.dataset.teacher]
+      row.hidden=!matchesTeacher({...m,grade:gradeLabel(m.grade)})
+      if(!row.hidden)shown++
+      if(row.firstElementChild.checked){
+        count++
+        if(!row.hidden)shownChecked++
+      }
+    }
+    selected+=count
+    visible+=shown
+    section.hidden=!shown
+    const check=section.querySelector('input')
+    check.checked=count===rows.length
+    check.indeterminate=count>0&&!check.checked
+    section.querySelector('small').textContent=count+' / '+rows.length
+    const button=el('gradeBtn'+section.dataset.level)
+    if(button)button.setAttribute('aria-pressed',String(check.checked))
   }
+  el('pickAll').disabled=!visible
+  el('pickAll').setAttribute('aria-pressed',String(visible>0&&shownChecked===visible))
   el('groupCount').textContent=selected+' selected in total · '+visible+' shown'
-  el('groupTotal').textContent='Total · '+php(selected*money(el('roster').closest('form').elements.amount.value))
+  el('groupTotal').textContent='Total · '+php(selected*money(root.closest('form').elements.amount.value))
 }
 function selectTeachers(checked){
-  for(const row of el('roster').children)if(!row.hidden)row.firstElementChild.checked=checked
+  for(const row of el('roster').querySelectorAll('[data-teacher]'))if(!row.hidden)row.firstElementChild.checked=checked
+  updateGroup()
+}
+function selectGrade(n,checked){
+  const section=el('roster').querySelector('[data-level="'+n+'"]')
+  if(!section)return
+  const next=checked??!section.querySelector('input').checked
+  for(const row of section.querySelectorAll('[data-teacher]'))row.firstElementChild.checked=next
   updateGroup()
 }
