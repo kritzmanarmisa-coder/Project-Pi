@@ -1,0 +1,63 @@
+
+* { box-sizing:border-box}
+body { margin:0; background:#f7f7fc; color:#262942; font:16px/1.5 system-ui,sans-serif}
+header,main { max-width:960px; margin:auto; padding:20px}
+header,.row { display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+header { border-bottom:1px solid #dedfeb}
+header b { font-size:21px; letter-spacing:-.6px}
+header small,.right { margin-left:auto}
+small,p { color:#646780}
+h1,h2,h3,p { margin:5px 0 14px}
+h1 { letter-spacing:-1px; font-size:30px}
+h2 { font-size:20px}
+button,input,select { font:inherit; color:inherit; padding:11px 14px; border:1px solid #dedfec; background:white; border-radius:12px; max-width:100%; min-width:0}
+button { cursor:pointer; font-weight:600}
+button:hover { filter:brightness(.96); border-color:#9493bd}
+input,select { display:block; width:100%; margin-top:5px}
+label { display:block; font-size:14px; font-weight:550; margin-bottom:12px}
+input[type=checkbox] { display:inline; width:20px; height:20px; vertical-align:middle; margin:4px}
+
+.grid,.actions,.sizes { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px}
+.actions { grid-template-columns:repeat(3,1fr); margin:22px 0}
+.sizes { grid-template-columns:repeat(auto-fit,minmax(82px,1fr))}
+.card,form,article,dialog { background:white; padding:20px; border:1px solid #e6e6f0; border-radius:20px; margin-bottom:14px; overflow-wrap:anywhere}
+dialog { margin:auto; width:360px; color:inherit}
+dialog button { width:100%; text-align:left; margin:4px 0}
+dialog::backdrop { background:#27284766}
+
+.actions button { border:0; text-align:left; padding:22px; font-size:19px; border-radius:20px; background:#d7f3e8}
+.actions button:nth-child(2) { background:#ffe3d9}
+.actions button:nth-child(3) { background:#e4dfff}
+.actions svg { display:block; margin-bottom:34px; width:42px; height:42px; background:#ffffffaa; border-radius:14px; padding:9px}
+.primary { background:#504891; color:white}
+strong { display:block; font-size:clamp(18px,3vw,30px); letter-spacing:-.6px}
+hr { border:0; border-top:1px dashed #c8c8d5; margin:16px 0}
+.item { width:100%; display:flex; align-items:center; text-align:left; gap:10px; margin:6px 0; overflow-wrap:anywhere}
+.item small { display:block; font-weight:400}
+.item b { margin-left:auto}
+.pie { width:150px; height:150px; border-radius:100%; margin:12px auto}
+article { font:14px/1.5 monospace; max-width:420px; margin:15px auto; white-space:pre-wrap}
+article b { font-size:16px}
+article center { font-weight:bold}
+ [hidden] { display:none!important}
+
+@media(max-width:620px) { main,header { padding:14px}
+.actions { grid-template-columns:1fr}
+.actions svg { display:inline-block; vertical-align:middle; margin:0 15px 0 0}
+.actions button,.card,form { padding:14px}
+.grid { gap:7px}
+header small { font-size:11px}
+input,select { padding:10px 6px; font-size:16px}
+.fields { grid-template-columns:1fr}
+}
+
+@media print { body { background:white; color:black}
+header,main>*:not(#paper) { display:none}
+main { padding:0; margin:0}
+article { padding:1mm 0; border:0; margin:0; width:var(--roll); font:10pt/1.35 monospace; break-after:page}
+article:last-child { break-after:auto}
+article b { font-size:11pt}
+hr { border-color:black}
+@page { margin:0}
+}
+

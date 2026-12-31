@@ -1,0 +1,26 @@
+<!doctype html>
+<html lang=en>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>PROJECT: Pi</title>
+
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<header>
+<button aria-label="Menu" onclick="el('menu').showModal()">☰</button><b onclick="home()">PROJECT: Pi</b><small>● Local storage</small></header>
+<dialog id=menu onclick="this.close()">
+<button onclick="home()">Dashboard</button>
+<button onclick="members()">Manage members</button>
+<button onclick="historyView()">Transaction history</button>
+<button onclick="shirts()">Manage T-shirts</button>
+<button disabled style="opacity:.55">Financial Report · Later</button>
+<button onclick="backupPage()">Backup & restore</button>
+<button onclick="settings()">Settings</button>
+<button>Close</button></dialog>
+<main id=app></main>
+<script src="./templates.js"></script>
+<script src="./app.js"></script>
+</body>
+</html>
