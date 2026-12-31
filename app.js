@@ -157,20 +157,21 @@ async function deleteTransaction(i,origin){
   else filterRows(el('filters'),origin==='shirts')
   done('Transaction deleted.')
 }
-let filtered=[],allShirts=false
+let filtered=[],allShirts=false,statementFiltered=false
 function toggleShirtList(){
   allShirts=!allShirts
   filterRows(el('filters'),true)
 }
 
 function filters(y){
-  return `<form id="filters" oninput="filterRows(this,${y})" onsubmit="return false">${field('search','Search name, purpose, size or reference','search','','')}<div class=grid>${field('start','From','date','','')+field('end','Through','date','','')+select('type','Type',y?['All','Shirt request','Cash-out','Unpaid','Ready','Released']:['All','Payment','Cash-out'])+select('method','Source',['All',...sources])}</div>${btn('Download filtered Excel','ledger(filtered)')}</form><div id=results></div>`
+  return `<form id="filters" oninput="filterRows(this,${y})" onsubmit="return false">${field('search','Search name, purpose, size or reference','search','','')}<div class=grid>${field('start','From','date','','')+field('end','Through','date','','')+select('type','Type',y?['All','Shirt request','Cash-out','Unpaid','Ready','Released']:['All','Payment','Cash-out'])+select('method','Source',['All',...sources])}</div>${btn(y?'Download filtered Excel':'Download Financial Statement · Excel','ledger(filtered)')}</form><div id=results></div>`
 }
 
 function filterRows(f,y){
   let v=Object.fromEntries(new FormData(f));
-  filtered=(y?annual():general()).filter(r=>(!v.start||r.date>=v.start)&&(!v.end||r.date<=v.end)&&(v.type==='All'||kind(r)===v.type||r.pay&&v.type===(due(r)?'Unpaid':r.release?'Released':'Ready'))&&(v.method==='All'||(r.pay?r.pay.some(p=>p.source===v.method):r.source===v.method))&&(flow(r)+JSON.stringify(r)+(r.pay?sizeText(r):'')).toLowerCase().includes(v.search.toLowerCase()));
+  filtered=(y?annual():general()).filter(r=>(!v.start||r.date>=v.start)&&(!v.end||r.date<=v.end)&&(v.type==='All'||kind(r)===v.type||r.pay&&v.type===(due(r)?'Unpaid':r.release?'Released':'Ready'))&&(v.method==='All'||(r.pay?r.pay.some(p=>p.source===v.method):r.source===v.method))&&(flow(r)+JSON.stringify(r)+(r.pay?sizeText(r):'')).toLowerCase().includes(v.search.trim().toLowerCase()));
   const active=v.search.trim()||v.start||v.end||v.type!=='All'||v.method!=='All'
+  if(!y)statementFiltered=!!active
   const recent=y&&!active&&!allShirts
   const heading=active?'Matching transactions':recent?'Recent transactions':'All transactions'
   const toggle=y&&!active?btn(allShirts?'Show recent':'View All Transactions','toggleShirtList()','right'):''
@@ -310,7 +311,7 @@ async function restore(file){
   if(!file)return;
   try{
     let d=JSON.parse(await file.text());
-    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{3,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    if(d.version!==1||(d.initialCash!==undefined&&!Number.isSafeInteger(d.initialCash))||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{3,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
     d.limits=sequenceLimits(db,d)
     if(await popupBox('Restore backup?','Replace all current records with '+d.records.length+' transactions and '+d.members.length+' members? This cannot be undone.','Restore','danger')&&save(d)){applyTheme();home();done('Backup restored.')}
   }catch{
@@ -364,6 +365,7 @@ async function exportCopies(){
 
 function ledger(a){
   if(!a.length)return warnUser('No records selected.');
+  if(!a[0].year)return exportStatement(a,statementFiltered)
   let rows=[['PROJECT: Pi',a[0].year?'Shirts '+a[0].year:'General','Amounts in PHP'],['Reference','Date / time','Name','Type / direction','Amount','Source','Purpose / sizes','Details']]
   for(let r of a){
     if(r.pay){

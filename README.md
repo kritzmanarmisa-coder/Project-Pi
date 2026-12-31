@@ -8,7 +8,7 @@ Open **index.html** in a browser or use **Start-Pi.bat** on Windows. Keep all fi
 
 ## Publish with GitHub Pages
 
-1. Extract the ZIP and upload its contents to the top level of a GitHub repository. Keep index.html at the root alongside styles.css, equations.svg, interface.js, app.js, exports.js and templates.js.
+1. Extract the ZIP and upload its contents to the top level of a GitHub repository. Keep index.html at the root alongside styles.css, equations.svg, interface.js, statement.js, app.js, exports.js and templates.js.
 2. Commit the files to main. Under Settings → Pages, choose Deploy from a branch, select main and /(root), then save.
 3. Open the published Pages URL. The repository view shows this README.
 
@@ -97,3 +97,11 @@ Before moving from a local file to Pages, export your data from the original app
 - The PDF shows Year Level alongside each teacher, ordered from Grade 7 to Grade 12 and alphabetically by full name within each grade. Individual PDFs use the same ordering. The thermal roster stays names only. Reprints use the grade recorded at payment time.
 - Check the selected count and total before saving. The consolidated receipt shows the payer, the per-teacher amount, a numbered list of names and the combined total. Individual copies retain the payer and list one teacher with that teacher’s amount. Both modes support thermal printing and Letter PDFs.
 - Recent transactions display the payer and group size. Search by payer or teacher name. Older payments without a stored payer keep their original receipts.
+
+## Version 3.9 · Financial statement
+
+1. Back up your data. Update the full folder including statement.js, then open the same site in the same browser profile.
+2. In ☰ → Settings → Financial statement, enter the cash held immediately before your earliest transaction and save. The default is zero. This amount is saved with your backup and does not count as a collection.
+3. From the homepage, choose View all → Download Financial Statement · Excel. Clear all filters for the full balance. A search or filter starts at zero and calculates only the selected activity. Empty results have no statement.
+4. The workbook lists each receipt once, oldest first, including a single row for each group collection. It excludes Manage T-shirts. A new year's starting balance links to the prior ending balance in the full history. After corrections or deletions, download a fresh workbook to reflect the change.
+5. Print in portrait on Letter paper. The first three rows repeat on subsequent pages. Cash values, inflow totals and outflow totals recalculate from the amount columns in Excel.

@@ -62,6 +62,11 @@ function settings(i=-1){
     <label>Theme<select onchange="chooseTheme(this.value)">
     <option value="light">Light mode</option><option value="dark" ${db.theme==='dark'?'selected':''}>Dark mode</option>
     </select></label></section>
+    <form onsubmit="saveOpeningBalance(event)">
+    <h2>Financial statement</h2>
+    <label>Initial cash on hand (₱)<input type="number" name="opening" step="0.01" min="-99999999999" max="99999999999" value="${(db.initialCash??0)/100}" required></label>
+    <p>This amount precedes the first general transaction. Unfiltered Excel statements carry balances across years. Filtered exports start at zero.</p>
+    <button class="primary">Save starting balance</button></form>
     <section class="card"><h2>Printer</h2>
     <label>Thermal paper size<select onchange="save({...db,roll:Number(this.value)})">
     <option value="57">PT-210 · 57 × 40 mm (48 mm print)</option>
