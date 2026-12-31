@@ -186,13 +186,10 @@ input[type=checkbox] { accent-color:#6454aa }
 @media print { #popup,header { display:none!important } }
 
 .payerHint { margin:-4px 0 22px; font-size:14px }
-.gradeButtons { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:8px; margin-bottom:10px }
+.gradeButtons { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px; margin-bottom:10px }
 .gradeButtons button { padding:10px 4px }
 .gradeButtons button[aria-pressed=true] { background:#bcebd6; color:#134d39; border-color:#449672; box-shadow:inset 0 0 0 1px #449672 }
-#roster .gradeHeading { background:#eeedfa; display:flex; align-items:center; gap:4px; font-weight:750 }
-#roster .gradeHeading small { margin-left:auto }
-#roster [data-teacher] { padding-left:34px }
-#roster .gradeHeading:has(input:checked) { background:#d7f3e8 }
+#roster [data-teacher] { padding-left:12px }
 .groupSlip .teacherName { padding-left:2em; text-indent:-1.2em; break-inside:avoid }
 .groupSlip .signoff { break-inside:avoid }
 .groupSlip center { overflow-wrap:anywhere }
@@ -202,7 +199,5 @@ input[type=checkbox] { accent-color:#6454aa }
   .gradeButtons svg { width:16px; margin-right:4px }
 }
 @media screen {
-  [data-theme=dark] #roster .gradeHeading { background:#393958 }
-  [data-theme=dark] #roster .gradeHeading:has(input:checked) { background:#205443 }
   [data-theme=dark] .gradeButtons button[aria-pressed=true] { background:#23624f; color:#f1fff8; border-color:#89d4b3 }
 }

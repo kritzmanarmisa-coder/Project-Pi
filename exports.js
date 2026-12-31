@@ -194,13 +194,23 @@ function receiptPDF(receipts){
       groupStart()
       fieldLine('Date',receiptDate(rows[3][1]))
       for(const [label,v] of rows.slice(4,9))fieldLine(label,typeof v==='number'?cash(v):v)
-      function heading(){textAt(56,y,11,'Group Payment of:',true);y+=21}
+      function heading(){
+        textAt(56,y,11,'Group Payment of:',true)
+        textAt(435,y,11,'Year Level',true)
+        rule(y+7)
+        y+=24
+      }
       room(46);heading()
-      rows[9][1].forEach((name,i)=>{
-        const parts=wrap(name)
-        if(y+parts.length*16+4>712){finish();groupStart();heading()}
+      rows[9][1].forEach(({name,level},i)=>{
+        const parts=wrap(name),gradeLines=wrap(level).flatMap(line=>line.match(/.{1,15}/gu)||[''])
+        const length=Math.max(parts.length,gradeLines.length)
+        if(y+length*16+4>712){finish();groupStart();heading()}
         textAt(87,y,11,String(rows[9][2]||i+1)+'.')
-        for(const part of parts){textAt(125,y,11,part);y+=16}
+        for(let j=0;j<length;j++){
+          if(parts[j])textAt(115,y,11,parts[j])
+          if(gradeLines[j])textAt(435,y,10,gradeLines[j])
+          y+=16
+        }
         y+=4
       })
       y+=5;room(168)

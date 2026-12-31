@@ -85,7 +85,7 @@ function record(e,k){
   }
   if(k===2){
     if(!v.payer?.trim())return warnUser('Enter the name of the payer.')
-    for(const {teachers} of groupRoster())for(const m of teachers){
+    for(const m of sortedTeachers().sort(receiptOrder)){
       if(v['pick'+m.i])add(m.full,'',m.grade)
     }
   }else add(v.full)
@@ -103,7 +103,7 @@ async function commit(r){
   if(r.items){
     if(r.payer)lines.push('Payer: '+r.payer,groupCaption(r))
     lines.push(r.items[0].purpose)
-    for(const x of r.items)lines.push(x.full+(x.grade?' · '+x.grade:'')+' · '+php(x.amount))
+    for(const x of r.items)lines.push(x.full+' · '+php(x.amount))
   }else lines.push(r.full+' · '+sizeText(r),'Paid '+php(paid(r)))
   lines.push('Total '+php(r.amount))
   if(await popupBox(dup?'Possible duplicate':'Review transaction',lines.join('\n'),dup?'Save anyway':'Save transaction')
@@ -244,13 +244,14 @@ let copies=[]
 function receipt(i,mode='Together'){
   let r=db.records[i],group=!!r.payer||r.items?.length>1
   if(r.year)year=r.year
-  copies=(group&&mode==='Separate'?r.items.map(x=>[x]):[r.items]).map((items,j)=>{
+  const participants=r.payer?[...r.items].sort(receiptOrder):r.items
+  copies=(group&&mode==='Separate'?participants.map(x=>[x]):[participants]).map((items,j)=>{
     let rows=[['Mathematics Department',r.pay?'T-shirt order':r.out?'Cash-out voucher':'Payment receipt'],['Reference No',r.id],['Direction',flow(r)],['Date',r.date],['Time',r.time]]
     if(r.payer){
       rows[1][0]='Receipt No.'
       const first=items[0]
       rows.push(['Name',r.payer],['Purpose',first.purpose],['Description',first.note||''],
-        ['Amount',first.amount/100],['Group Payment of',items.map(x=>x.full)],['Source',r.source],
+        ['Amount',first.amount/100],['Group Payment of',items.map(x=>({name:x.full,level:gradeLabel(x.grade)||'Not recorded'}))],['Source',r.source],
         ['Total',sum(items,x=>x.amount)/100],['RECEIVED BY:',''],['Treasurer','Kritzman E. Armisa'],['Signature',''])
       if(mode==='Separate')rows[9][2]=j+1
       return rows
@@ -496,7 +497,7 @@ function groupSlip(rows){
   return `<article class="groupSlip"><center>MATHEMATICS DEPARTMENT<br>PAYMENT RECEIPT<br>Receipt No.: ${esc(rows[1][1])}<br>INFLOW – PAYMENT RECEIVED</center><hr>
     ${line(['Date',receiptDate(rows[3][1])])}${rows.slice(4,9).map(line).join('')}
     <b>Group Payment of:</b>
-    ${rows[9][1].map((name,i)=>'<div class="teacherName">'+(rows[9][2]||i+1)+'. '+esc(name)+'</div>').join('')}
+    ${rows[9][1].map(({name},i)=>'<div class="teacherName">'+(rows[9][2]||i+1)+'. '+esc(name)+'</div>').join('')}
     ${line(rows[10])}
     <div class="signoff"><div class="total">TOTAL: ${cash(rows[11][1])}</div>
     <b>RECEIVED BY:</b>${line(rows[13])}<div class="handwrite">Signature:<span></span></div></div></article>`
