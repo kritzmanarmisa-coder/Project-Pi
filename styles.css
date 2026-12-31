@@ -102,3 +102,24 @@ article hr { margin:4px 0 }
   .slip-title { font-size:7.5pt }
   .shirt-slip { padding-bottom:3mm }
 }
+
+.compact { display:flex; width:fit-content; align-items:center; gap:12px; font-size:16px }
+.compact select { width:auto; margin:0; padding:9px 10px }
+.transaction { display:flex; align-items:center; border-radius:14px; margin:9px 0; padding-right:6px }
+.transaction.mint { background:#d7f3e8 }
+.transaction.peach { background:#ffe3d9 }
+.transaction.purple { background:#e4dfff }
+.transaction.yellow { background:#fff0bc }
+.transaction .item { flex:1; margin:0; background:transparent; border-color:transparent; min-width:0 }
+.transaction .item:hover { background:#ffffff55 }
+.transaction .item small { color:#474960 }
+.transaction .trash { background:#ffffffb3; color:#ab2340; border:0; padding:10px; width:44px; height:44px }
+.transaction .trash:hover { background:white }
+.trash svg { margin:0 }
+#results h2 { margin:8px 0 }
+@media(max-width:480px){
+ .transaction .item { padding:12px; gap:6px }
+ .transaction .item>svg { display:none }
+ .transaction .item span { flex-basis:100%; min-width:0 }
+ .transaction .item b { margin:0 }
+}

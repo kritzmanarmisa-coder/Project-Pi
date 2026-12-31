@@ -42,7 +42,7 @@ const general=()=>db.records.filter(r=>!r.year),annual=()=>db.records.filter(r=>
 
 function home(){
   let a=general();
-  page('Welcome, Kritzman E. Armisa!',`<div class=grid>${stat('Total Received',php(sum(a,r=>r.out?0:r.amount)))}${stat('Total Cash-out',php(sum(a,r=>r.out?r.amount:0)))}</div>`+actions([['Receive','receive()'],['Cash-out','entry(1)'],['Manage T-shirts','shirts()']])+'<div class=row><h2>Recent transactions</h2>'+btn('View all','historyView()','right')+'</div>'+list(a.slice(-5)), '')
+  page('Welcome, Kritzman E. Armisa!',`<div class=grid>${stat('Total Received',php(sum(a,r=>r.out?0:r.amount)))}${stat('Total Cash-out',php(sum(a,r=>r.out?r.amount:0)))}</div>`+actions([['Receive','receive()'],['Cash-out','entry(1)'],['Manage T-shirts','shirts()']])+'<div class=row><h2>Recent transactions</h2>'+btn('View all','historyView()','right')+'</div>'+list(a.slice(-5),'home'), '')
 }
 
 function receive(){
@@ -117,19 +117,64 @@ function commit(r){
 }
 const title=r=>r.full||r.items.map(x=>x.full).join(', '),kind=r=>r.pay?'Shirt request':r.out?'Cash-out':'Payment'
 
-function list(a){
-  return [...a].reverse().map(r=>`<button class=item onclick="receipt(${db.records.indexOf(r)})"><span>${esc(title(r))}<small>${r.date} · ${r.id} · ${flow(r)}<br>${kind(r)} · ${r.pay?(due(r)?php(due(r))+' due':r.release?'Released':'Ready'):esc(r.items[0].purpose)}</small></span><b>${php(r.amount)}</b></button>`).join('')||'<p class=card>No transactions to show.</p>'
+function list(a,origin='summary'){
+  return [...a].reverse().map(r=>{
+    const i=db.records.indexOf(r)
+    const tone=r.out?'peach':!r.pay?'mint':r.release?'purple':due(r)?'yellow':'mint'
+    const detail=r.pay?(r.release?'Released':due(r)?'Partial · '+php(due(r))+' due':'Fully paid'):esc(r.items[0].purpose)
+    return `<div class="transaction ${tone}">
+      <button class="item" onclick="receipt(${i})"><span>${esc(title(r))}<small>${r.date} · ${esc(r.id)} · ${flow(r)}<br>${kind(r)} · ${detail}</small></span><b>${php(r.amount)}</b></button>
+      <button class="trash" type="button" aria-label="Delete ${esc(r.id)}" title="Delete transaction" onclick="deleteTransaction(${i},'${origin}')"><svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/></svg></button>
+    </div>`
+  }).join('')||'<p class=card>No transactions to show.</p>'
 }
-let filtered=[]
+
+// Keep sequence numbers even after removing the last record or restoring a backup.
+function sequenceLimits(...databases){
+  const limits={}
+  for(const data of databases){
+    for(const [prefix,n] of Object.entries(data.limits||{})){
+      if(/^PI-\d{4}-(?:\d{2}-)?$/.test(prefix)&&Number.isSafeInteger(n))
+        limits[prefix]=Math.max(limits[prefix]||0,n)
+    }
+    for(const r of data.records)for(const id of [r.id,...(r.pay||[]).map(p=>p.id)]){
+      const match=/^(PI-\d{4}-(?:\d{2}-)?)(\d{3,5})$/.exec(id)
+      if(match)limits[match[1]]=Math.max(limits[match[1]]||0,+match[2])
+    }
+  }
+  return limits
+}
+
+function deleteTransaction(i,origin){
+  const r=db.records[i]
+  if(!r)return
+  const scope=r.pay?'This removes the order and all payments on it.':r.items.length>1?'This removes the entire group payment.':''
+  if(!confirm(['Delete transaction?',r.id+' · '+title(r),kind(r)+' · '+php(r.amount),scope,'This cannot be undone.'].filter(Boolean).join('\n')))return
+  if(!save({...db,limits:sequenceLimits(db),records:db.records.filter((_,j)=>i!==j)}))return
+  copies=[]
+  if(origin==='home')home()
+  else if(origin==='summary')summary()
+  else filterRows(el('filters'),origin==='shirts')
+}
+let filtered=[],allShirts=false
+function toggleShirtList(){
+  allShirts=!allShirts
+  filterRows(el('filters'),true)
+}
 
 function filters(y){
-  return `<form oninput="filterRows(this,${y})" onsubmit="return false">${field('search','Search name, purpose, size or reference','search','','')}<div class=grid>${field('start','From','date','','')+field('end','Through','date','','')+select('type','Type',y?['All','Shirt request','Cash-out','Unpaid','Ready','Released']:['All','Payment','Cash-out'])+select('method','Source',['All',...sources])}</div>${btn('Download filtered Excel','ledger(filtered)')}</form><div id=results></div>`
+  return `<form id="filters" oninput="filterRows(this,${y})" onsubmit="return false">${field('search','Search name, purpose, size or reference','search','','')}<div class=grid>${field('start','From','date','','')+field('end','Through','date','','')+select('type','Type',y?['All','Shirt request','Cash-out','Unpaid','Ready','Released']:['All','Payment','Cash-out'])+select('method','Source',['All',...sources])}</div>${btn('Download filtered Excel','ledger(filtered)')}</form><div id=results></div>`
 }
 
 function filterRows(f,y){
   let v=Object.fromEntries(new FormData(f));
   filtered=(y?annual():general()).filter(r=>(!v.start||r.date>=v.start)&&(!v.end||r.date<=v.end)&&(v.type==='All'||kind(r)===v.type||r.pay&&v.type===(due(r)?'Unpaid':r.release?'Released':'Ready'))&&(v.method==='All'||(r.pay?r.pay.some(p=>p.source===v.method):r.source===v.method))&&(flow(r)+JSON.stringify(r)+(r.pay?sizeText(r):'')).toLowerCase().includes(v.search.toLowerCase()));
-  el('results').innerHTML=list(filtered);decorate(el('results'))
+  const active=v.search.trim()||v.start||v.end||v.type!=='All'||v.method!=='All'
+  const recent=y&&!active&&!allShirts
+  const heading=active?'Matching transactions':recent?'Recent transactions':'All transactions'
+  const toggle=y&&!active?btn(allShirts?'Show recent':'View All Transactions','toggleShirtList()','right'):''
+  el('results').innerHTML='<div class=row><h2>'+heading+'</h2>'+toggle+'</div>'+list(recent?filtered.slice(-5):filtered,y?'shirts':'history')
+  decorate(el('results'))
 }
 
 function historyView(){
@@ -138,7 +183,8 @@ function historyView(){
 }
 
 function shirts(){
-  page('Manage T-shirts',`<label>Year<select onchange="year=+this.value;shirts()">${options(Array.from({length:151},(_,i)=>2000+i),year)}</select></label><form class=row onsubmit="event.preventDefault();if(save({...db,prices:{...db.prices,[year]:this.price.value}}))shirts()">${amount('price','Default price per shirt (₱)',db.prices[year])}<button>Save price</button></form>`+actions([['Request a Shirt','order()'],['Cash-out','entry(3)'],['Summary','summary()']])+'<h2>'+year+' records</h2>'+filters(true));
+  allShirts=false
+  page('Manage T-shirts',`<label class="compact">Year<select onchange="year=+this.value;shirts()">${options(Array.from({length:151},(_,i)=>2000+i),year)}</select></label><form class=row onsubmit="event.preventDefault();if(save({...db,prices:{...db.prices,[year]:this.price.value}}))shirts()">${amount('price','Default price per shirt (₱)',db.prices[year])}<button>Save price</button></form>`+actions([['Request a Shirt','order()'],['Cash-out','entry(3)'],['Summary','summary()']])+'<h2>'+year+' records</h2>'+filters(true));
   filterRows(document.querySelectorAll('form')[1],true)
 }
 
@@ -216,7 +262,7 @@ else{
   })
   const again=r.pay?'order()':r.out?(r.year?'entry(3)':'entry(1)'):'receive()'
   page('Receipt preview','<div class="grid tools">'+btn('Print Receipt','window.print()','primary')+
-    btn('Download Excel','exportCopies()')+btn('New Transaction',again)+btn('Return to Home','home()')+
+    (r.year?btn('Download Excel','exportCopies()'):btn('Download PDF','downloadPDF()'))+btn('New Transaction',again)+btn('Return to Home','home()')+
     '</div><div class=row>'+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+(r.pay?shirtSlip(r):copies.map(thermal).join(''))+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
   document.documentElement.style.setProperty('--roll',db.roll===67?'62mm':'48mm')
 }
@@ -235,7 +281,7 @@ function summary(){
     angle+=360*n/(total||1);
     return 'hsl('+i*32+' 60% 70%) '+start+'deg '+angle+'deg'
   })
-  page('T-shirt summary · '+year,'<div class=row>'+btn('Excel with pie charts','xlsx(report,2,"Shirts-"+year)','primary')+btn('Detailed records','ledger(annual())')+'</div><p>Profit uses total sales less expenses. Net cash uses payments collected less expenses.</p><div class=grid>'+metrics.map(([k,v])=>stat(k,php(v))).join('')+'</div><div class="grid fields"><div class=card><h2>Order value</h2><div class=pie style="background:'+(sales?'conic-gradient(#86d5ba '+100*cash/sales+'%,#ffc19f 0)':'#eee')+'"></div>🟢 Collected · 🟠 Outstanding<hr>'+inventory.map(x=>x.join(' · ')).join('<br>')+'</div><div class=card><h2>Sizes</h2><div class=pie style="background:'+(total?'conic-gradient('+colors+')':'#eee')+'"></div>'+sizes.map((s,i)=>'<span style="color:hsl('+i*32+' 60% 60%)">●</span> '+s+' · '+counts[i]).join('<br>')+'</div></div>'+breakdown+'<h2>Outstanding balances</h2>'+list(partial),'shirts()')
+  page('T-shirt summary · '+year,'<div class=row>'+btn('Excel with pie charts','xlsx(report,2,"Shirts-"+year)','primary')+btn('Detailed records','detailedWorkbook()')+'</div><p>Profit uses total sales less expenses. Net cash uses payments collected less expenses.</p><div class=grid>'+metrics.map(([k,v])=>stat(k,php(v))).join('')+'</div><div class="grid fields"><div class=card><h2>Order value</h2><div class=pie style="background:'+(sales?'conic-gradient(#86d5ba '+100*cash/sales+'%,#ffc19f 0)':'#eee')+'"></div>🟢 Collected · 🟠 Outstanding<hr>'+inventory.map(x=>x.join(' · ')).join('<br>')+'</div><div class=card><h2>Sizes</h2><div class=pie style="background:'+(total?'conic-gradient('+colors+')':'#eee')+'"></div>'+sizes.map((s,i)=>'<span style="color:hsl('+i*32+' 60% 60%)">●</span> '+s+' · '+counts[i]).join('<br>')+'</div></div>'+breakdown+'<h2>Outstanding balances</h2>'+list(partial),'shirts()')
 }
 
 function settings(i=-1){
@@ -262,6 +308,7 @@ async function restore(file){
   try{
     let d=JSON.parse(await file.text());
     if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{3,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    d.limits=sequenceLimits(db,d)
     if(confirm('Replace ALL current records with '+d.records.length+' transactions and '+d.members.length+' members?')&&save(d))home()
   }catch{
     alert('Invalid backup file.')
@@ -342,7 +389,7 @@ function nextReference(date,batch){
   // Include legacy four- and five-digit orders when continuing a batch.
   const suffix=batch ? /^\d{3,5}$/ : /^\d{5}$/
   const prefix='PI-'+date.slice(0,4)+'-'+(batch?batch+'-':'')
-  let last=0
+  let last=db.limits?.[prefix]||0
   for(const r of db.records){
     for(const ref of [r.id,...(r.pay||[]).map(p=>p.id)]){
       if(ref?.startsWith(prefix)&&suffix.test(ref.slice(prefix.length)))last=Math.max(last,Number(ref.slice(prefix.length)))
@@ -360,7 +407,7 @@ const icons=[
  [/Individual|Enroll/,person],
  [/shirt/i,'M8 3L2 6L4 11L7 10V21H17V10L20 11L22 6L16 3Q12 9 8 3Z'],
  [/Print/,'M6 8V3h12v5M6 18H2V8h20v10h-4M6 14h12v8H6zM18 11h1'],
- [/Excel|Detailed/,'M4 3h16v18H4zM4 9h16M4 15h16M10 9v12'],
+ [/Excel|Detailed|PDF/,'M4 3h16v18H4zM4 9h16M4 15h16M10 9v12'],
  [/Summary|Financial/,'M10 3a9 9 0 1 0 11 11H10zM14 2v8h8q-1-7-8-8z'],
  [/save/i,'M3 3h15l3 3v15H3zM7 3v6h10V3M7 21v-8h10v8'],
  [/Home|Dashboard/,'M2 11l10-9 10 9M5 9v12h14V9M10 21v-7h4v7'],
@@ -370,7 +417,7 @@ const icons=[
  [/Settings|Paper/,'M3 7h5m4 0h9M3 17h10m4 0h4M8 4h4v6H8zM13 14h4v6h-4z'],
  [/Remove|Close/,'M5 5l14 14M19 5 5 19'],
  [/released/,'M3 12l6 6L21 5'],
- [/history|View all/,'M4 7a9 9 0 1 1-1 9M4 2v6h6M12 7v6l4 2'],
+ [/history|view all|show recent/i,'M4 7a9 9 0 1 1-1 9M4 2v6h6M12 7v6l4 2'],
  [/./,'M5 2h14v20l-4-2-3 2-3-2-4 2zM9 8h6M9 13h6']
 ]
 function decorate(root){
@@ -383,7 +430,7 @@ function decorate(root){
 }
 function batchChoices(){
   const previous=db.records.slice().reverse().find(r=>r.year===year&&r.batch)
-  return select('batch','Batch · reference only',Array.from({length:99},(_,n)=>String(n+1).padStart(2,'0')),previous?.batch||'01')
+  return select('batch','Batch',Array.from({length:99},(_,n)=>String(n+1).padStart(2,'0')),previous?.batch||'01').replace('<label>','<label class=compact>')
 }
 let customIndex=0
 function addSize(){
