@@ -1,4 +1,4 @@
-// Shared interface helpers. All preferences are stored in the existing local backup.
+// Shared interface helpers. All preferences are stored in the cloud ledger.
 const grades=Array.from({length:6},(_,i)=>'Grade '+(i+7))
 const gradeLabel=value=>grades.find(g=>g===value||String(value).trim()===g.slice(6))||value
 const sortedTeachers=()=>db.members.map((m,i)=>({...m,i,grade:gradeLabel(m.grade)}))
@@ -52,9 +52,8 @@ function done(message){return popupBox('Success',message,'','success')}
 function applyTheme(){
   document.documentElement.dataset.theme=db.theme==='dark'?'dark':'light'
 }
-function chooseTheme(mode){
-  save({...db,theme:mode})
-  applyTheme()
+async function chooseTheme(mode){
+  if(await save({...db,theme:mode}))applyTheme()
 }
 function settings(i=-1){
   page('Settings',`
@@ -73,52 +72,27 @@ function settings(i=-1){
     <option value="67" ${db.roll===67?'selected':''}>67 mm · compatible printers only</option>
     </select></label><p>Use continuous paper, 100% scale, no margins and no headers or footers.</p></section>
     <section class="card"><h2>Backup &amp; restore</h2>
-    <p>Keep a private backup of all years, teachers, profile and settings. Restoring replaces this browser’s current records.</p>
+    <p>Keep a private backup of all years, teachers, profile and settings. Restoring replaces the cloud records on all devices. Use only your own trusted JSON file.</p>
     ${btn('Export backup','backup()','primary')}<hr>
     <label>Restore from backup<input type=file accept=".json" onchange="restore(this.files[0]);this.value=''"></label></section>`,
     i<0?'home()':'receipt('+i+')')
 }
-let profilePicture=''
+
 function editProfile(){
-  const p=db.profile||{full:'Kritzman E. Armisa',position:'Treasurer',department:'Mathematics Department'}
-  profilePicture=/^data:image\/jpeg;base64,[A-Za-z0-9+/=]+$/.test(p.picture||'')?p.picture:''
+  const {name,email,picture}=activeUser
+  const photo=/^https:\/\/lh[0-9]+\.googleusercontent\.com\//.test(picture)
+    ? '<img id="portrait" alt="" referrerpolicy="no-referrer" src="'+esc(picture)+'">':''
   page('Profile',`<form onsubmit="saveProfile(event)">
-    <div class="row"><img id="portrait" alt="Profile picture"><label>Profile picture<input type="file" accept="image/*" onchange="loadPicture(this)"></label>
-    ${btn('Remove picture',"setPicture('');this.form.querySelector('input').value=''")}</div>
-    ${field('full','Full name','text',p.full)+field('position','Position','text',p.position)+field('department','Department','text',p.department)}
-    <p>Only your profile changes. The homepage greeting and receipt details stay the same.</p>
-    <button class="primary" id="saveProfileButton">Save profile</button></form>`)
-  setPicture(profilePicture)
+    <div class="row">${photo}<div><strong>${esc(name)}</strong><br>${esc(email)}</div></div>
+    ${field('position','Position','text',db.profile?.position||'Treasurer')}
+    ${field('department','Department','text',db.profile?.department||'Mathematics Department')}
+    <p>Google supplies your name, photo and email. Printed receipts keep the existing treasurer and department.</p>
+    <button class="primary">Save profile</button></form>`)
 }
-function setPicture(url){
-  profilePicture=url
-  const photo=el('portrait')
-  photo.hidden=!url
-  if(url)photo.src=url
-  else photo.removeAttribute('src')
-}
-async function loadPicture(input){
-  const file=input.files[0]
-  if(!file)return
-  const button=el('saveProfileButton')
-  button.disabled=true
-  const url=URL.createObjectURL(file)
-  try{
-    const img=new Image()
-    img.src=url
-    await img.decode()
-    const canvas=document.createElement('canvas')
-    canvas.width=canvas.height=320
-    const size=Math.min(img.naturalWidth,img.naturalHeight)
-    canvas.getContext('2d').drawImage(img,(img.naturalWidth-size)/2,(img.naturalHeight-size)/2,size,size,0,0,320,320)
-    if(input.isConnected&&file===input.files[0])setPicture(canvas.toDataURL('image/jpeg',.85))
-  }catch{if(input.isConnected)warnUser('Select a readable image file.')}
-  finally{URL.revokeObjectURL(url);button.disabled=false}
-}
-function saveProfile(e){
-  e.preventDefault()
-  const p=values(e.target)
-  if(p&&save({...db,profile:{...p,picture:profilePicture}}))done('Your profile has been saved.')
+async function saveProfile(event){
+  event.preventDefault()
+  const p=values(event.target)
+  if(p&&await save({...db,profile:{position:p.position,department:p.department}},'profile'))done('Your profile has been saved.')
 }
 function members(edit=-1){
   const m=db.members[edit]||{full:'',grade:'Grade 7'}
@@ -153,11 +127,11 @@ async function saveTeacher(event,index){
   if(list.some((x,i)=>i!==index&&x.full.toLowerCase()===teacher.full.toLowerCase()&&gradeLabel(x.grade)===teacher.grade)
      &&!await popupBox('Possible duplicate',teacher.full+' already appears in this grade.','Save anyway'))return
   list[index<0?list.length:index]=teacher
-  if(save({...db,members:list})){members();done(index<0?'Teacher added.':'Teacher updated.')}
+  if(await save({...db,members:list},'member')){members();done(index<0?'Teacher added.':'Teacher updated.')}
 }
 async function removeMember(index){
   if(await popupBox('Delete teacher?',db.members[index].full+' will be removed from the checklist. Existing receipts will remain.','Delete','danger')
-    &&save({...db,members:db.members.filter((_,i)=>i!==index)})){members();done('Teacher removed.')}
+    &&await save({...db,members:db.members.filter((_,i)=>i!==index)},'member')){members();done('Teacher removed.')}
 }
 
 // Use the grade stored on the payment, so directory changes cannot alter a reprint.

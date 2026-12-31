@@ -3,33 +3,11 @@
 const el=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&amp;').replaceAll('<','&lt;').replaceAll('>','&gt;').replaceAll('"','&quot;'),today=()=>{
   let d=new Date();
   return new Date(+d-d.getTimezoneOffset()*60000).toISOString().slice(0,10)
-},key='projectPi.v1',sizes='3XS 2XS XS S M L XL 2XL 3XL 4XL Others'.split(' '),sources=['Cash','GCash','Maya','Maribank','Bank Transfer','Others'],sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),php=n=>'₱'+(n/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}),money=v=>Math.round(Number(v)*100),options=(a,x)=>a.map(v=>'<option '+(x==v?'selected':'')+'>'+esc(v)+'</option>').join(''),btn=(s,f,c='')=>`<button type=button class="${c}" onclick="${f}">${esc(s)}</button>`,field=(n,l,t='text',v='',attr='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" maxlength="140" ${attr}></label>`,amount=(n='amount',l='Amount (₱)',v='')=>field(n,l,'number',v,'required step=".01" min=".01" max="999999999"'),select=(n,l,a,v)=>`<label>${l}<select name="${n}">${options(a,v)}</select></label>`,source=()=>select('source','Payment source',sources),yearNow=+today().slice(0,4)
+},sizes='3XS 2XS XS S M L XL 2XL 3XL 4XL Others'.split(' '),sources=['Cash','GCash','Maya','Maribank','Bank Transfer','Others'],sum=(a,f)=>a.reduce((s,x)=>s+f(x),0),php=n=>'₱'+(n/100).toLocaleString('en-PH',{minimumFractionDigits:2,maximumFractionDigits:2}),money=v=>Math.round(Number(v)*100),options=(a,x)=>a.map(v=>'<option '+(x==v?'selected':'')+'>'+esc(v)+'</option>').join(''),btn=(s,f,c='')=>`<button type=button class="${c}" onclick="${f}">${esc(s)}</button>`,field=(n,l,t='text',v='',attr='required')=>`<label>${l}<input name="${n}" type="${t}" value="${esc(v)}" maxlength="140" ${attr}></label>`,amount=(n='amount',l='Amount (₱)',v='')=>field(n,l,'number',v,'required step=".01" min=".01" max="999999999"'),select=(n,l,a,v)=>`<label>${l}<select name="${n}">${options(a,v)}</select></label>`,source=()=>select('source','Payment source',sources),yearNow=+today().slice(0,4)
 let year=yearNow,db,raw
-try{
-  raw=localStorage.getItem(key);
-  db=JSON.parse(raw)||{version:1,members:[],records:[],prices:{},roll:57};
-  localStorage.setItem(key,JSON.stringify(db));
-  raw=JSON.stringify(db)
-}catch{
-  el('app').innerText='Local storage unavailable. Open in a regular browser with storage enabled.';
-  throw Error('Storage unavailable')
-}
-
-function save(d){
-  try{
-    if(localStorage.getItem(key)!==raw)throw Error('Changed in another tab. Reload first.');
-    let next=JSON.stringify(d);
-    localStorage.setItem(key,next);
-    raw=next;
-    db=d;
-    return true
-  }catch(e){
-    warnUser('Not saved. '+e.message);
-    return false
-  }
-}
-
 function page(title,html,back='home()'){
+  if(!activeUser)return
+  piScreen=back?'detail':'dashboard'
   el('menuToggle').open=false
   const shortcut=back&&back!=='home()'&&!html.includes('Return to Home')
   const nav=back?'<div class="row pageNav">'+btn('Back',back)+(shortcut?btn('Go Back to Home','home()','right'):'')+'</div>':''
@@ -45,7 +23,7 @@ const general=()=>db.records.filter(r=>!r.year),annual=()=>db.records.filter(r=>
 
 function home(){
   let a=general();
-  page('Welcome, Kritzman E. Armisa!',`<div class=grid>${stat('Total Received',php(sum(a,r=>r.out?0:r.amount)))}${stat('Total Cash-out',php(sum(a,r=>r.out?r.amount:0)))}</div>`+actions([['Receive','receive()'],['Cash-out','entry(1)'],['Manage T-shirts','shirts()']])+'<div class=row><h2>Recent transactions</h2>'+btn('View all','historyView()','right')+'</div>'+list(a.slice(-5),'home'), '')
+  page('Welcome, '+activeUser.first+'!',`<div class=grid>${stat('Total Received',php(sum(a,r=>r.out?0:r.amount)))}${stat('Total Cash-out',php(sum(a,r=>r.out?r.amount:0)))}</div>`+actions([['Receive','receive()'],['Cash-out','entry(1)'],['Manage T-shirts','shirts()']])+'<div class=row><h2>Recent transactions</h2>'+btn('View all','historyView()','right')+'</div>'+list(a.slice(-5),'home'), '')
 }
 
 function receive(){
@@ -107,9 +85,9 @@ async function commit(r){
   }else lines.push(r.full+' · '+sizeText(r),'Paid '+php(paid(r)))
   lines.push('Total '+php(r.amount))
   if(await popupBox(dup?'Possible duplicate':'Review transaction',lines.join('\n'),dup?'Save anyway':'Save transaction')
-     &&save({...db,records:[...a,r]})){
+     &&await save({...db,records:[...a,r]},'transaction')){
     receipt(a.length)
-    done('Transaction saved · '+r.id)
+    done('Transaction saved · '+db.records[a.length].id)
   }
 }
 const groupCaption=r=>'Group Payment · '+r.items.length+(r.items.length===1?' Teacher':' Teachers')
@@ -150,7 +128,7 @@ async function deleteTransaction(i,origin){
   if(!r)return
   const scope=r.pay?'This removes the order and all payments on it.':r.items.length>1?'This removes the entire group payment.':''
   if(!await popupBox('Delete transaction?',[r.id+' · '+title(r),kind(r)+' · '+php(r.amount),scope,'This cannot be undone.'].filter(Boolean).join('\n'),'Delete','danger'))return
-  if(!save({...db,limits:sequenceLimits(db),records:db.records.filter((_,j)=>i!==j)}))return
+  if(!await save({...db,limits:sequenceLimits(db),records:db.records.filter((_,j)=>i!==j)},'delete',i))return
   copies=[]
   if(origin==='home')home()
   else if(origin==='summary')summary()
@@ -186,7 +164,7 @@ function historyView(){
 
 function shirts(){
   allShirts=false
-  page('Manage T-shirts',`<label class="compact">Year<select onchange="year=+this.value;shirts()">${options(Array.from({length:151},(_,i)=>2000+i),year)}</select></label><form class=row onsubmit="event.preventDefault();if(save({...db,prices:{...db.prices,[year]:this.price.value}})){shirts();done('Default price saved.')}">${amount('price','Default price per shirt (₱)',db.prices[year])}<button>Save price</button></form>`+actions([['Request a Shirt','order()'],['Cash-out','entry(3)'],['Summary','summary()']])+'<h2>'+year+' records</h2>'+filters(true));
+  page('Manage T-shirts',`<label class="compact">Year<select onchange="year=+this.value;shirts()">${options(Array.from({length:151},(_,i)=>2000+i),year)}</select></label><form class=row onsubmit="event.preventDefault();saveShirtPrice(this)">${amount('price','Default price per shirt (₱)',db.prices[year])}<button>Save price</button></form>`+actions([['Request a Shirt','order()'],['Cash-out','entry(3)'],['Summary','summary()']])+'<h2>'+year+' records</h2>'+filters(true));
   filterRows(document.querySelectorAll('form')[1],true)
 }
 
@@ -238,7 +216,7 @@ async function updateOrder(e,i,release){
     const id=nextReference(v.date); if(!id)return;
     r.pay.push({...v,amount,id})
   }
-  if(save(d)){receipt(i);done(release?'Shirts marked as released.':'Payment recorded.')}
+  if(await save(d,release?'release':'payment',i)){receipt(i);done(release?'Shirts marked as released.':'Payment recorded.')}
 }
 let copies=[]
 
@@ -319,8 +297,9 @@ async function restore(file){
   try{
     let d=JSON.parse(await file.text());
     if(d.version!==1||(d.initialCash!==undefined&&!Number.isSafeInteger(d.initialCash))||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{3,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    if(d.profile)d.profile={position:d.profile.position,department:d.profile.department}
     d.limits=sequenceLimits(db,d)
-    if(await popupBox('Restore backup?','Replace all current records with '+d.records.length+' transactions and '+d.members.length+' members? This cannot be undone.','Restore','danger')&&save(d)){applyTheme();home();done('Backup restored.')}
+    if(await popupBox('Restore backup?','Replace cloud records across all devices with '+d.records.length+' transactions and '+d.members.length+' members? This cannot be undone.','Restore','danger')&&await save(d,'restore')){applyTheme();home();done('Backup restored.')}
   }catch{
     warnUser('Invalid backup file.')
   }
@@ -520,6 +499,7 @@ function thermal(rows){
   }).join('')+footer+'</article>'
 }
 
-setupUI()
-decorate(el('menu'))
-home()
+
+async function saveShirtPrice(form){
+  if(await save({...db,prices:{...db.prices,[year]:form.price.value}})){shirts();done('Default price saved.')}
+}

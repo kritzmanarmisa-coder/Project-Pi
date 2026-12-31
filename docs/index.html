@@ -1,0 +1,42 @@
+<!doctype html>
+<html lang=en>
+<head>
+<meta charset=utf-8>
+<meta name=viewport content="width=device-width, initial-scale=1">
+<title>PROJECT: Pi</title>
+
+<link rel="stylesheet" href="./styles.css">
+</head>
+<body>
+<section id="login">
+<h1>PROJECT: Pi</h1>
+<button id="loginButton" onclick="beginLogin()" aria-label="Log in with Google">
+<svg width="22" height="22" viewBox="0 0 48 48" aria-hidden="true">
+<path fill="#FFC107" d="M43.61 20H42V20H24v8h11.3A12 12 0 1 1 32.5 15.5l5.66-5.66A20 20 0 1 0 44 24q0-2-.39-4"/>
+<path fill="#FF3D00" d="M6.31 14.69l6.57 4.82A12 12 0 0 1 32.5 15.5l5.66-5.66A20 20 0 0 0 6.31 14.69"/>
+<path fill="#4CAF50" d="M24 44a20 20 0 0 0 13.4-5.16l-6.19-5.24a12 12 0 0 1-18.25-5.1l-6.52 5.02A20 20 0 0 0 24 44"/>
+<path fill="#4285F4" d="M43.61 20H24v8h11.3a12 12 0 0 1-4.1 5.6l6.2 5.24A20 20 0 0 0 44 24q0-2-.39-4"/>
+</svg>Log in</button></section>
+<header id="top" hidden>
+<details id="menuToggle">
+<summary aria-label="Menu">☰</summary>
+<nav id="menu" aria-label="Account">
+<button onclick="editProfile()">Profile</button>
+<button onclick="members()">Members</button>
+<button onclick="settings()">Settings</button>
+<button onclick="logoutPi()">Logout</button>
+</nav></details>
+<b onclick="home()">PROJECT: Pi</b><button id="sync" class="right" onclick="syncNow(true)">Synced</button></header>
+<dialog id="popup" aria-labelledby="promptTitle" aria-describedby="promptText"></dialog>
+<main id=app hidden></main>
+<script src="./config.js"></script>
+<script src="./templates.js"></script>
+<script src="./exports.js"></script>
+<script src="./interface.js"></script>
+<script src="./statement.js"></script>
+<script src="./batches.js"></script>
+<script src="./app.js"></script>
+<script src="./supabase.js"></script>
+<script src="./auth.js"></script>
+</body>
+</html>

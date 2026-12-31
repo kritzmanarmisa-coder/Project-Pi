@@ -215,3 +215,10 @@ input[type=checkbox] { accent-color:#6454aa }
   [data-theme=dark] #roster section .gradeHeading { background:#383b58; color:#f2f2ff }
   [data-theme=dark] #roster section .gradeHeading:has(input:checked) { background:#23624f; color:#edfff7 }
 }
+
+[hidden]{display:none!important}
+#login{min-height:100vh;min-height:100svh;display:grid;place-content:center;justify-items:center;gap:24px;padding:20px}
+#login h1{font-size:clamp(2.5rem,8vw,4.6rem);letter-spacing:-.055em;margin:0;color:#282954}
+#loginButton{display:flex;align-items:center;justify-content:center;gap:14px;background:white;color:#202124;border:1px solid #85889a;border-radius:32px;padding:12px 36px;font-size:17px;box-shadow:0 5px 18px #25265c10}
+#loginButton:hover{background:#f1f5ff}
+#sync{font-size:13px;padding:6px 10px;border-radius:20px}
