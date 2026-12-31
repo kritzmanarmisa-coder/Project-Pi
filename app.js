@@ -260,12 +260,19 @@ function receipt(i,mode='Together'){
     if(mode==='Separate')rows.push(['Member',String(j+1)+' of '+r.items.length])
     if(r.year)rows.push(['Shirt year',String(r.year)])
     if(r.pay){
-      rows.push(['Name',r.full],['Sizes',sizeText(r)],['Quantity',String(qty(r))],['Unit price',r.price/100],['Total',r.amount/100]);
-      r.pay.forEach(p=>rows.push(...(p.id?[['Payment ref',p.id]]:[]),[p.date+' · '+p.source,p.amount/100],['Received by',p.by]));
-      rows.push(['Paid',paid(r)/100],['Balance',due(r)/100],...(due(r)?[['Partial payment','Collect the remaining balance before releasing the shirt.'],['Date paid','________________'],['Received by','________________']]:[['Fully paid','Okay to Release']]),['Release',r.release||'Pending'])
-    }
-else{
-      
+      // Thermal output is rendered separately by shirtSlip.
+      rows[0][1]='T-shirt Request Receipt'
+      const payments=r.pay.filter(p=>p.amount>0)
+      const sources=[...new Set(payments.map(p=>p.source))].join(', ')||r.source
+      const collectors=[...new Set(payments.map(p=>p.by).filter(Boolean))].join(', ')||'—'
+      return rows.concat([
+        ['Customer name',r.full],['Sizes and quantities',sizeText(r)],['Total quantity',String(qty(r))],
+        ['Price per shirt',r.price/100],['Total',r.amount/100],['Payment source',sources],
+        ['Amount paid',paid(r)/100],['Remaining balance',due(r)/100],['Received by',collectors],
+        ['Order status',r.release?'Released':due(r)?'Partial Payment':'Fully Paid'],
+        ['Release date',r.release?receiptDate(r.release):'']
+      ])
+    }else{
       items.forEach(x=>rows.push(['Name',x.full+(x.grade?' · '+x.grade:'')],['Purpose',x.purpose],...(x.note?[['Description',x.note]]:[]),...(items.length>1?[['Amount',x.amount/100]]:[])));
       rows.push(['Source',r.source],['Total',sum(items,x=>x.amount)/100])
     }
@@ -274,7 +281,7 @@ else{
   })
   const again=r.pay?'order()':r.out?(r.year?'entry(3)':'entry(1)'):'receive()'
   page('Receipt preview','<div class="grid tools">'+btn('Print Receipt','window.print()','primary')+
-    (r.year?btn('Download Excel','exportCopies()'):btn('Download PDF','downloadPDF()'))+btn('New Transaction',again)+btn('Return to Home','home()')+
+    btn('Download PDF','downloadPDF()')+btn('New Transaction',again)+btn('Return to Home','home()')+
     '</div><div class=row>'+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+(r.pay?shirtSlip(r):copies.map(thermal).join(''))+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
   document.documentElement.style.setProperty('--roll',db.roll===67?'62mm':'48mm')
 }

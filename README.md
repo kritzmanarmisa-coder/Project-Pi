@@ -113,3 +113,9 @@ Before moving from a local file to Pages, export your data from the original app
 3. Each matching batch has its own worksheet. Unassigned holds older requests with no recorded batch. Cash-out Records lists matching expenses separately. Summary → Detailed records remains the original chart workbook.
 4. Named custom sizes have their own columns. Others holds legacy quantities with no recorded size label. Amount Paid includes all installments, and Payment Date (Initial) is the first positive payment. The Yes/No dropdown initially follows Remaining Balance. Choosing a value manually replaces the formula in that cell only.
 5. Received By is blank for manual completion. Spreadsheet edits do not update app data. Worksheets use landscape Letter paper, one page wide, with repeated headings.
+
+## Version 4.1 · T-shirt receipt PDFs
+
+- After saving an order or T-shirt cash-out, select Download PDF. Reopen any saved record under its year to download another copy. Files use the receipt reference and portrait Letter paper.
+- The receipt reflects current payments and release status. Green means ready to release, yellow means a balance remains, and purple means already released. The fund year follows the saved record.
+- Print Receipt continues to use the thermal layout. Download filtered Excel and Summary still produce Excel workbooks.

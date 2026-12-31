@@ -144,13 +144,16 @@ function receiptPDF(receipts){
   }
   for(const rows of receipts){
     const outgoing=rows[0][1]==='Cash-out voucher'
+    const fund=rows[5]?.[0]==='Shirt year'?'T-shirt Fund – '+rows[5][1]:''
+    const shirt=fund&&!outgoing
     const shade=outgoing?'1 .90 .85':'.83 .96 .91'
     const ink=outgoing?'.54 .20 .08':'.05 .35 .26'
     function start(){
       stream=''
       rect(48,46,516,5,ink)
       textAt(48,79,13,'MATHEMATICS DEPARTMENT',true)
-      textAt(48,118,25,rows[0][1],true)
+      if(fund)textAt(345,79,11,fund,true,ink)
+      textAt(48,118,shirt?22:25,rows[0][1],true)
       textAt(345,115,11,'Reference No.   '+rows[1][1],true)
       rect(48,139,516,35,shade)
       textAt(60,161,11,rows[2][1],true,ink)
@@ -226,11 +229,40 @@ function receiptPDF(receipts){
       continue
     }
     start()
-    for(const [label,v] of rows.slice(5)){
+    for(const [label,v] of rows.slice(fund?6:5)){
+      if(shirt&&label==='Order status'){
+        if(y+146>714){finish();start()}
+        const [bg,fg,remark]={
+          'Fully Paid':['.83 .96 .87','.04 .32 .20','OKAY TO RELEASE'],
+          'Partial Payment':['1 .94 .72','.42 .25 .02','PAY REMAINING AMOUNT'],
+          'Released':['.91 .87 1','.29 .18 .52','RELEASED']
+        }[v]
+        rect(48,y+6,516,40,bg)
+        textAt(60,y+31,11,v==='Released'?'Fully Paid':v,true,fg)
+        textAt(305,y+31,12,remark,true,fg)
+        y+=77
+        textAt(60,y,11,'Release date',true)
+        textAt(305,y,11,'Recipient signature',true)
+        const releaseDate=rows[rows.length-1][1]
+        if(releaseDate)textAt(60,y+28,11,releaseDate)
+        rect(60,y+35,185,1,'.35 .4 .48')
+        rect(305,y+35,242,1,'.35 .4 .48')
+        break
+      }
       const total=label==='Total',signature=label.startsWith('Signature')
       const lines=wrap(typeof v==='number'?'PHP '+php(Math.round(v*100)).slice(1):v)
       const height=signature?56:total?43:20+lines.length*15
-      const reserve=total?250:label==='RECEIVED BY:'?195:label==='Treasurer'?95:0
+      const reserve=shirt?(label==='Received by'?height+146:0):total?250:label==='RECEIVED BY:'?195:label==='Treasurer'?95:0
+      if(shirt&&height>500){
+        for(let offset=0;offset<lines.length;offset+=28){
+          const block=lines.slice(offset,offset+28)
+          if(y+24+block.length*15>714){finish();start()}
+          textAt(60,y+22,10,label+(offset?' (cont.)':''),true)
+          block.forEach((line,j)=>textAt(200,y+22+15*j,11,line))
+          y+=20+block.length*15
+        }
+        continue
+      }
       if(y+Math.max(height,reserve)>714){finish();start()}
       if(total)rect(48,y,516,height,shade)
       if(label==='RECEIVED BY:')textAt(60,y+23,12,label,true,ink)
