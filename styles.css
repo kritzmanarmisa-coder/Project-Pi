@@ -201,3 +201,17 @@ input[type=checkbox] { accent-color:#6454aa }
 @media screen {
   [data-theme=dark] .gradeButtons button[aria-pressed=true] { background:#23624f; color:#f1fff8; border-color:#89d4b3 }
 }
+
+#roster section .gradeHeading {
+  display:flex; align-items:center; gap:6px; padding:9px 12px;
+  background:#efedf9; font-weight:750; text-transform:uppercase;
+  position:sticky; top:0; z-index:1
+}
+#roster section .gradeHeading small { margin-left:auto; color:inherit; font-weight:600 }
+#roster section .gradeHeading:has(input:checked) { background:#bcebd6; color:#134d39 }
+#roster section [data-teacher] { padding-left:38px }
+#roster .gradeHeading input { accent-color:#207155 }
+@media screen {
+  [data-theme=dark] #roster section .gradeHeading { background:#383b58; color:#f2f2ff }
+  [data-theme=dark] #roster section .gradeHeading:has(input:checked) { background:#23624f; color:#edfff7 }
+}

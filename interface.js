@@ -163,6 +163,21 @@ function receiptOrder(a,b){
   }
   return rank(a)-rank(b)||a.full.localeCompare(b.full,'en',{sensitivity:'base'})
 }
+function gradeSections(){
+  const grouped=new Map()
+  for(const teacher of sortedTeachers().sort(receiptOrder)){
+    const grade=teacher.grade||'Unassigned'
+    if(!grouped.has(grade))grouped.set(grade,[])
+    grouped.get(grade).push(teacher)
+  }
+  return [...grouped].map(([grade,teachers])=>`<section>
+    <label class="gradeHeading">
+      <input type="checkbox" oninput="selectGrade(this)">
+      ${esc(grade)} <small></small>
+    </label>
+    ${teachers.map(m=>`<label data-teacher="${m.i}"><input type="checkbox" name="pick${m.i}"> ${esc(m.full)}</label>`).join('')}
+  </section>`).join('')
+}
 function groupForm(){
   return `${field('payer','Name of Payer','text','','required autocomplete="off"')}
     <p class="payerHint">The payer is counted only if selected below.</p>
@@ -172,8 +187,8 @@ function groupForm(){
       <button type="button" id="pickAll" aria-pressed="false" onclick="selectTeachers(true)">Select All</button>
       ${btn('Deselect All','selectTeachers(false)')}
     </div>
-    <small>Both buttons apply to the names shown. Clear the search to include everyone.</small>
-    <div id="roster">${sortedTeachers().map(m=>`<label data-teacher="${m.i}"><input type="checkbox" name="pick${m.i}"> ${esc(m.full)}</label>`).join('')}</div>
+    <small>Both buttons apply to visible names. A grade checkbox selects the whole grade, including names hidden by search.</small>
+    <div id="roster">${gradeSections()}</div>
     <p id="groupCount" aria-live="polite"></p>
     ${amount('amount','Amount per teacher (₱)')+purposeField('')+field('note','Description (optional)','text','','')}
     <h3 id="groupTotal" aria-live="polite"></h3>`
@@ -181,13 +196,24 @@ function groupForm(){
 function updateGroup(){
   const root=el('roster'),query=el('teacherQuery').value.trim().toLowerCase()
   let selected=0,visible=0,shownChecked=0
-  for(const row of root.children){
-    row.hidden=!db.members[row.dataset.teacher].full.toLowerCase().includes(query)
-    if(!row.hidden)visible++
-    if(row.firstElementChild.checked){
-      selected++
-      if(!row.hidden)shownChecked++
+  for(const section of root.children){
+    const rows=section.querySelectorAll('[data-teacher]')
+    let checked=0,shown=0
+    for(const row of rows){
+      row.hidden=!db.members[row.dataset.teacher].full.toLowerCase().includes(query)
+      if(!row.hidden)shown++
+      if(row.firstElementChild.checked){
+        checked++
+        if(!row.hidden)shownChecked++
+      }
     }
+    const toggle=section.querySelector('input')
+    toggle.checked=checked===rows.length
+    toggle.indeterminate=checked>0&&!toggle.checked
+    section.querySelector('small').textContent=checked+' / '+rows.length
+    section.hidden=!shown
+    selected+=checked
+    visible+=shown
   }
   el('pickAll').disabled=!visible
   el('pickAll').setAttribute('aria-pressed',String(visible>0&&shownChecked===visible))
@@ -195,6 +221,13 @@ function updateGroup(){
   el('groupTotal').textContent='Total · '+php(selected*money(root.closest('form').elements.amount.value))
 }
 function selectTeachers(checked){
-  for(const row of el('roster').children)if(!row.hidden)row.firstElementChild.checked=checked
+  for(const row of el('roster').querySelectorAll('[data-teacher]'))if(!row.hidden)row.firstElementChild.checked=checked
   updateGroup()
+}
+
+// The input event bubbles up to the form, which refreshes counts and totals.
+function selectGrade(toggle){
+  for(const row of toggle.closest('section').querySelectorAll('[data-teacher]')){
+    row.firstElementChild.checked=toggle.checked
+  }
 }

@@ -90,10 +90,10 @@ Before moving from a local file to Pages, export your data from the original app
 - Shirt requests keep their mint background. Look for a green Fully paid, yellow Partial payment or purple Released badge. Cash-outs stay peach.
 - In-app prompts use centered dialogs. Printing and selecting files still use your device's own windows.
 
-## Version 3.7 · Group payments
+## Version 3.8 · Group payments
 
 - Enter the payer's name manually. The payer counts toward the total only when also checked as a teacher.
-- The payment checklist is alphabetical by full name. Select All and Deselect All apply to visible names. Green indicates full selection. Grade levels are managed in Members.
+- Teachers are grouped by grade and sorted alphabetically within it. Check a heading to select the whole grade, including teachers hidden by search. Uncheck to clear that grade alone. A dash means partial selection. Green indicates full selection. Select All and Deselect All apply to visible names. Edit grade assignments under Members.
 - The PDF shows Year Level alongside each teacher, ordered from Grade 7 to Grade 12 and alphabetically by full name within each grade. Individual PDFs use the same ordering. The thermal roster stays names only. Reprints use the grade recorded at payment time.
 - Check the selected count and total before saving. The consolidated receipt shows the payer, the per-teacher amount, a numbered list of names and the combined total. Individual copies retain the payer and list one teacher with that teacher’s amount. Both modes support thermal printing and Letter PDFs.
 - Recent transactions display the payer and group size. Search by payer or teacher name. Older payments without a stored payer keep their original receipts.
