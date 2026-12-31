@@ -211,6 +211,7 @@ else{
       items.forEach(x=>rows.push(['Name',x.full+(x.grade?' · '+x.grade:'')],['Purpose',x.purpose],...(x.note?[['Description',x.note]]:[]),...(items.length>1?[['Amount',x.amount/100]]:[])));
       rows.push(['Source',r.source],['Total',sum(items,x=>x.amount)/100])
     }
+    if(r.out)return rows.concat([['RECEIVED BY:',''],['Name:',items[0].full],['Signature:','________________________']])
     return rows.concat([['Treasurer','Kritzman E. Armisa'],['Signature','________________']])
   })
   const again=r.pay?'order()':r.out?(r.year?'entry(3)':'entry(1)'):'receive()'
@@ -260,7 +261,7 @@ async function restore(file){
   if(!file)return;
   try{
     let d=JSON.parse(await file.text());
-    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-)?[0-9]{5})$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
+    if(d.version!==1||![57,58,67].includes(d.roll)||!d.prices||!d.members.every(m=>m.full&&m.grade)||!d.records.every(r=>/^PI-(?:[A-Z0-9]+|[0-9]{4}-(?:[0-9]{2}-[0-9]{4,5}|[0-9]{5}))$/.test(r.id)&&Number.isSafeInteger(r.amount)&&r.amount>0&&/^\d{4}-\d\d-\d\d$/.test(r.date)&&(r.pay?r.q.length===11&&validCustom(r)&&qty(r)*r.price===r.amount&&r.pay.length&&due(r)>=0:r.items.length&&sum(r.items,x=>x.amount)===r.amount)))throw Error();
     if(confirm('Replace ALL current records with '+d.records.length+' transactions and '+d.members.length+' members?')&&save(d))home()
   }catch{
     alert('Invalid backup file.')
@@ -295,7 +296,7 @@ function xlsx(rows,t,name,archive){
     let h=18*Math.max(1,...row.map((v,j)=>Math.ceil(String(v).length/widths[j])))+6;
     return '<row r="'+(i+1)+'" ht="'+h+'" customHeight="1">'+row.map((v,j)=>{
       let num=typeof v==='number';
-      return '<c r="'+String.fromCharCode(65+j)+(i+1)+'" s="'+(i===0||t===1&&i===1?1:num&&(t!==2||i<8&&j===1)?3:2)+'" '+(num?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v).replace(/[\x00-\x08\x0b-\x1f]/g,'')+'</t></is>')+'</c>'
+      return '<c r="'+String.fromCharCode(65+j)+(i+1)+'" s="'+(i===0||t===1&&i===1||t===0&&row[0]==='RECEIVED BY:'?1:num&&(t!==2||i<8&&j===1)?3:2)+'" '+(num?'t="n"><v>'+v+'</v>':'t="inlineStr"><is><t>'+esc(v).replace(/[\x00-\x08\x0b-\x1f]/g,'')+'</t></is>')+'</c>'
     }).join('')+'</row>'
   }).join('')
   files[path]=files[path].replace(/<dimension [^>]*\/>/,'').replace(/<sheetData>.*?<\/sheetData>/s,()=>'<sheetData>'+xml+'</sheetData>')
@@ -338,15 +339,17 @@ function flow(r){
   return r.out?'OUTFLOW – PAYMENT RELEASED':'INFLOW – PAYMENT RECEIVED'
 }
 function nextReference(date,batch){
+  // Include legacy five-digit orders when continuing a batch.
+  const suffix=batch ? /^\d{4,5}$/ : /^\d{5}$/
   const prefix='PI-'+date.slice(0,4)+'-'+(batch?batch+'-':'')
   let last=0
   for(const r of db.records){
     for(const ref of [r.id,...(r.pay||[]).map(p=>p.id)]){
-      if(ref?.startsWith(prefix)&&/^\d{5}$/.test(ref.slice(prefix.length)))last=Math.max(last,Number(ref.slice(prefix.length)))
+      if(ref?.startsWith(prefix)&&suffix.test(ref.slice(prefix.length)))last=Math.max(last,Number(ref.slice(prefix.length)))
     }
   }
-  if(last>=99999||!Number.isFinite(last)){alert('No reference numbers available for this year.');return}
-  return prefix+String(last+1).padStart(5,'0')
+  if(last>=(batch?9999:99999)||!Number.isFinite(last)){alert(batch?'This batch has reached 9999. Select a new batch.':'No reference numbers available for this year.');return}
+  return prefix+String(last+1).padStart(batch?4:5,'0')
 }
 const hand='M2 14h4v7H2z M6 15l5-2 5 1q2 2-1 3h-4 M15 17l6-3q3 1 0 3l-7 5-8-2'
 const person='M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21q0-7 8-7t8 7'
@@ -433,14 +436,18 @@ function shirtSlip(r){
 }
 
 function thermal(rows){
-  return '<article>'+rows.map(([label,value],i)=>{
+  const cashOut=rows.at(-3)?.[0]==='RECEIVED BY:'
+  const footer=cashOut?`<div style="break-inside:avoid"><b>RECEIVED BY:</b>
+    <div class="line"><b>Name:</b> ${esc(rows.at(-2)[1])}</div>
+    <div class="handwrite">Signature:<span></span></div></div>`:''
+  return '<article>'+(cashOut?rows.slice(0,-3):rows).map(([label,value],i)=>{
     if(!i)return '<center>MATHEMATICS DEPARTMENT<br>'+value.toUpperCase()+'</center>'
     if(label==='Reference No')return '<center>Reference No.: '+esc(value)+'</center>'
     if(label==='Date')value=receiptDate(value)
     if(label==='Direction')return '<center>'+value+'</center><hr>'
     const display=typeof value==='number'?'PHP '+php(Math.round(value*100)).slice(1):esc(value)
     return '<div class="'+(label==='Total'?'total':'line')+'"><b>'+esc(label)+':</b> '+display+'</div>'
-  }).join('')+'</article>'
+  }).join('')+footer+'</article>'
 }
 
 decorate(el('menu'))
