@@ -1,7 +1,56 @@
-// Small Supabase Auth + PostgREST client. No persistent session or financial cache.
+// Small Supabase Auth + PostgREST client. Persist login separately from financial records.
 const cloud=(()=>{
   const {url,publishableKey}=window.PI_CONFIG
   let session=null,refresh=null
+  const key='pi52:'+url+':'+new URL('.',location.href).pathname
+  const activity=key+':last', receiptKey=key+':receipt', idle=24*60*60*1000
+  let persistent=true, last=0
+  function get(k){
+    try{return localStorage.getItem(k)}catch{persistent=false;return null}
+  }
+  function put(k,v){
+    try{if(v===null)localStorage.removeItem(k);else localStorage.setItem(k,v)}
+    catch{persistent=false}
+  }
+  function saved(){
+    try{return JSON.parse(get(key))}catch{return null}
+  }
+  function valid(){
+    if(!session)return false
+    const value=saved()
+    if(persistent){
+      if(value?.id!==session.id)return false
+      last=Number(get(activity))
+    }
+    return last>0&&Date.now()-last<idle
+  }
+  function touch(){
+    if(!valid())return false
+    last=Date.now()
+    put(activity,String(last))
+    return true
+  }
+  function resume(){
+    session=saved()
+    if(!session)return null
+    if(!valid()||!session.profile||!session.refresh||!session.token){
+      put(key,null);put(activity,null);session=null;return null
+    }
+    return session.profile
+  }
+  function rememberReceipt(id,mode){
+    try{
+      if(id&&session)sessionStorage.setItem(receiptKey,JSON.stringify({id,mode,session:session.id}))
+      else sessionStorage.removeItem(receiptKey)
+    }catch{}
+  }
+  function previousReceipt(){
+    try{
+      const r=JSON.parse(sessionStorage.getItem(receiptKey))
+      if(r&&r.session===session?.id)return r
+    }catch{}
+    return null
+  }
   const configured=()=>/^https:\/\/[a-z0-9-]+\.supabase\.co$/.test(url)&&/^sb_publishable_[\w-]+$/.test(publishableKey)&&!publishableKey.includes('REPLACE_ME')
   async function post(endpoint,body,bearer){
     if(!configured())throw Error('Finish config.js using the instructions in SETUP.md.')
@@ -15,49 +64,71 @@ const cloud=(()=>{
       if(!response.ok){
         const conflict=result?.message==='PI_CONFLICT'
         const err=Error(conflict?'Another device saved changes.':result?.message==='Invalid or duplicate reference'?'The backup contains duplicate or invalid references.':response.status===403?'Access denied. Use the authorized Google account.':response.status===404?'Check your project URL and run schema.sql.':'Request failed. Check your connection and Supabase setup.')
-        err.locked=[401,403].includes(response.status)
+        err.locked=[401,403].includes(response.status)||(response.status===400&&endpoint.includes('grant_type=refresh_token'))
         err.conflict=conflict
         throw err
       }
       return result
     }finally{clearTimeout(timer)}
   }
-  function accept(data){
-    if(!data?.access_token||!data.refresh_token)throw Error('Sign-in failed. Please try again.')
-    session={token:data.access_token,refresh:data.refresh_token,expires:Date.now()+data.expires_in*1000}
+  function accept(data,profile){
+    if(!data?.access_token||!data.refresh_token)throw Object.assign(Error('Sign-in failed. Please try again.'),{locked:true})
+    if(profile){
+      session={id:crypto.randomUUID(),profile}
+      last=Date.now()
+      put(activity,String(last))
+    }
+    session={...session,token:data.access_token,refresh:data.refresh_token,expires:Date.now()+data.expires_in*1000}
+    put(key,JSON.stringify(session))
+  }
+  function requireSession(){
+    if(!valid())throw Object.assign(Error('Please sign in again.'),{locked:true})
+  }
+  async function rotate(){
+    requireSession()
+    if(persistent)session=saved()
+    if(session.expires>Date.now()+90000)return
+    const id=session.id
+    const data=await post('/auth/v1/token?grant_type=refresh_token',{refresh_token:session.refresh})
+    requireSession()
+    if(session.id!==id)throw Error('Session changed.')
+    accept(data)
   }
   async function token(){
-    if(!session)throw Object.assign(Error('Please sign in again.'),{locked:true})
-    if(session.expires<Date.now()+90000){
-      const before=session
-      if(!refresh)refresh=post('/auth/v1/token?grant_type=refresh_token',{refresh_token:before.refresh})
-        .then(data=>{if(session===before)accept(data)})
-        .catch(e=>{e.locked=true;throw e}).finally(()=>{refresh=null})
+    requireSession()
+    if(session.expires<=Date.now()+90000){
+      if(!refresh)refresh=(navigator.locks?navigator.locks.request(key,rotate):rotate()).finally(()=>{refresh=null})
       await refresh
     }
-    if(!session)throw Error('Signed out.')
+    requireSession()
     return session.token
   }
   async function rpc(name,body){
-    const result=await post('/rest/v1/rpc/'+name,body,await token())
+    const requestToken=await token()
+    const result=await post('/rest/v1/rpc/'+name,body,requestToken)
+    requireSession()
     if(!session||!Number.isSafeInteger(result?.revision))throw Error('Unable to confirm cloud state.')
     return result
   }
   return {
-    url,configured,
+    url,configured,resume,touch,valid,rememberReceipt,previousReceipt,key,activity,
+    remaining:()=>Math.max(1,last+idle-Date.now()),
     async exchange(code,verifier){
       const data=await post('/auth/v1/token?grant_type=pkce',{auth_code:code,code_verifier:verifier})
-      accept(data)
       const google=data.user.identities?.find(i=>i.provider==='google')?.identity_data
       if(!google)throw Error('Use Google to log in.')
       const name=google.full_name||google.name||data.user.email.split('@')[0]
-      return {name,first:google.given_name||name.trim().split(/\s+/)[0],email:data.user.email,picture:google.picture||google.avatar_url||''}
+      const profile={name,first:google.given_name||name.trim().split(/\s+/)[0],email:data.user.email,picture:google.picture||google.avatar_url||''}
+      accept(data,profile)
+      return profile
     },
     read:known_revision=>rpc('pi_load',{known_revision}),
     write:(expected_revision,new_data,operation,record_index)=>rpc('pi_save',{expected_revision,new_data,operation,record_index}),
     async logout(){
       const previous=session
+      if(previous&&saved()?.id===previous.id){put(key,null);put(activity,null)}
       session=null
+      rememberReceipt()
       if(previous)await post('/auth/v1/logout?scope=local',{},previous.token)
     }
   }

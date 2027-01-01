@@ -7,6 +7,7 @@ const el=id=>document.getElementById(id),esc=v=>String(v??'').replaceAll('&','&a
 let year=yearNow,db,raw
 function page(title,html,back='home()'){
   if(!activeUser)return
+  if(title!=='Receipt preview')cloud.rememberReceipt()
   piScreen=back?'detail':'dashboard'
   el('menuToggle').open=false
   const shortcut=back&&back!=='home()'&&!html.includes('Return to Home')
@@ -50,6 +51,7 @@ function entry(k=0){
   page(heading,`<form onsubmit="record(event,${k})" ${group?'oninput="updateGroup()"':''}>
     <div class="grid fields">${dateBox(y)+source()}</div>
     ${group?groupForm():nameBox()+details()}${submit}</form>`,y?'shirts()':group||!k?'receive()':'home()')
+  if(k===0||k===2)aids.setup(el('app').querySelector('form'))
   if(group)updateGroup()
 }
 
@@ -57,21 +59,23 @@ function record(e,k){
   e.preventDefault();
   let v=values(e.target);
   if(!v)return;
+  const aid=(k===0||k===2)?aids.read(e.target,v):null
+  if(aid===false)return
   let items=[];
-  function add(full,i='',grade=''){
-    items.push({full,grade,amount:money(v['amount'+i]),purpose:v['purpose'+i]==='Others'?v['custom'+i]:v['purpose'+i],note:v['note'+i]})
+  function add(full,i='',grade='',index=-1){
+    items.push({full,grade,amount:money(v['amount'+i]),purpose:v['purpose'+i]==='Others'?v['custom'+i]:v['purpose'+i],note:aid?aid.label:v['note'+i],...(aid?{aidId:aid.members[index]?.aidId}: {})})
   }
   if(k===2){
     if(!v.payer?.trim())return warnUser('Enter the name of the payer.')
     for(const m of sortedTeachers().sort(receiptOrder)){
-      if(v['pick'+m.i])add(m.full,'',m.grade)
+      if(v['pick'+m.i])add(m.full,'',m.grade,m.i)
     }
-  }else add(v.full)
+  }else add(v.full,'','',aid?.index)
   if(!items.length)return warnUser('Select members first.')
-  return commit({items,...(k===2?{payer:v.payer.trim()}:{}),date:v.date,source:v.source,year:k===3?year:0,out:k===1||k===3,amount:sum(items,x=>x.amount)})
+  return commit({items,...(k===2?{payer:v.payer.trim()}:{}),date:v.date,source:v.source,year:k===3?year:0,out:k===1||k===3,amount:sum(items,x=>x.amount)},aid)
 }
 
-async function commit(r){
+async function commit(r,aid){
   let a=db.records;
   r.id=nextReference(r.date,r.batch);
   if(!r.id)return;
@@ -81,11 +85,12 @@ async function commit(r){
   if(r.items){
     if(r.payer)lines.push('Payer: '+r.payer,groupCaption(r))
     lines.push(r.items[0].purpose)
+    if(aid)lines.push(aid.label)
     for(const x of r.items)lines.push(x.full+' · '+php(x.amount))
   }else lines.push(r.full+' · '+sizeText(r),'Paid '+php(paid(r)))
   lines.push('Total '+php(r.amount))
   if(await popupBox(dup?'Possible duplicate':'Review transaction',lines.join('\n'),dup?'Save anyway':'Save transaction')
-     &&await save({...db,records:[...a,r]},'transaction')){
+     &&await save({...db,...(aid?{members:aid.members,aidRates:aid.rates}:{}),records:[...a,r]},'transaction')){
     receipt(a.length)
     done('Transaction saved · '+db.records[a.length].id)
   }
@@ -222,6 +227,7 @@ let copies=[]
 
 function receipt(i,mode='Together'){
   let r=db.records[i],group=!!r.payer||r.items?.length>1
+  cloud.rememberReceipt(r.id,mode)
   if(r.year)year=r.year
   const participants=r.payer?[...r.items].sort(receiptOrder):r.items
   copies=(group&&mode==='Separate'?participants.map(x=>[x]):[participants]).map((items,j)=>{
@@ -386,6 +392,9 @@ function nextReference(date,batch){
 const hand='M2 14h4v7H2z M6 15l5-2 5 1q2 2-1 3h-4 M15 17l6-3q3 1 0 3l-7 5-8-2'
 const person='M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21q0-7 8-7t8 7'
 const icons=[
+ [/Manage HA|Hospital Aid/,'M12 21S2 15 2 8a5 5 0 0 1 10-1 5 5 0 0 1 10 1c0 7-10 13-10 13ZM9 11h6m-3-3v6'],
+ [/Death Aid/,'M7 21h10M9 19V10h6v9M12 8c-4-1-1-5 1-7 0 3 4 5-1 7Z'],
+ [/Collection list/i,'M4 4h16v16H4zM7 9l1 1 2-3m3 2h4M7 15l1 1 2-3m3 2h4'],
  [/Connect Bluetooth/,'M5 6l13 12-6 5V1l6 5L5 18'],
  [/Disconnect/,'M3 3l18 18M5 18l4-4m3-7V1l6 5-3 3m-3 7v7l5-4'],
  [/Logout/,'M9 3H3v18h6M8 12h13m-5-5 5 5-5 5'],

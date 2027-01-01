@@ -1,10 +1,10 @@
-# PROJECT: Pi 5.1 · Mobile printing and downloads
+# PROJECT: Pi 5.2 · Mobile printing and downloads
 
 ## Update GitHub Pages
 
 1. Keep the working GitHub repository and its existing Pages settings. This release contains your original public Supabase configuration. There is no database migration or OAuth change.
 2. Extract the release. Find the directory in your repository containing the live index.html. If Pages uses /docs, copy the contents of the release's docs folder into the existing docs folder. If Pages uses the repository root, copy those contents directly to the root. Do not nest a second docs folder.
-3. Commit and push the changed files together. They are index.html, app.js, interface.js, auth.js, styles.css and the new mobile.js. No backup, database credentials, Git history or SQL scripts need to be published. Leave any newer config.js on the live site in place.
+3. Commit and push the changed files together. Copy all changed files including aids.js and supabase.js. See UPDATE.md. No backup, database credentials, Git history or SQL scripts need to be published. Leave any newer config.js on the live site in place.
 4. Wait for the GitHub Pages deployment to finish. Close the old tab, reopen the same HTTPS address, and log in. Check ☰ → Settings → Printer for Mobile printing. If missing, refresh or try a new private tab. Do not erase data or restore backups to install this release.
 
 ## Test first without using real receipts

@@ -38,7 +38,7 @@ See [Supabase Google sign-in](https://supabase.com/docs/guides/auth/social-sign-
 1. Find the project URL and **publishable** key in the Supabase project Connect dialog or Settings → API Keys. Use a key starting with **sb_publishable_**. Leave the Data API enabled for the public schema. Never expose pi_private.
 2. In VS Code, edit **docs/config.js**. Replace the example URL with the project URL without a trailing slash and replace the key placeholder with the publishable key. Keep the quotes. Save. The root .env.example is a reference only. Never paste a secret key, service_role key, Google secret or database password here.
 3. On Windows with Python 3 installed, run **Start-Pi.bat** and leave the window open. Alternatively open just the **docs** folder in VS Code and run Live Server on port 5500. Visit **http://127.0.0.1:5500/**. Opening the HTML file directly will not complete OAuth.
-4. Look for only the title and Log in button. Sign in with the authorized Google account. Check your greeting and Profile. Log out through ☰, confirm, and sign in again. Reloading should return to the login screen. Google decides whether to ask for a password.
+4. Look for only the title and Log in button. Sign in with the authorized Google account. Check your greeting and Profile. Log out through ☰, confirm, and sign in again. Reloading within 24 hours of activity should restore the session. Google decides whether to ask for a password.
 5. After the first successful sign-in, disable new user sign-ups in Supabase and test signing in again with the existing account. Keep Google enabled. Do not delete that Auth user.
 
 ## 6. Bring your records over once

@@ -127,7 +127,7 @@ async function saveTeacher(event,index){
   const list=db.members.slice()
   if(list.some((x,i)=>i!==index&&x.full.toLowerCase()===teacher.full.toLowerCase()&&gradeLabel(x.grade)===teacher.grade)
      &&!await popupBox('Possible duplicate',teacher.full+' already appears in this grade.','Save anyway'))return
-  list[index<0?list.length:index]=teacher
+  list[index<0?list.length:index]={...teacher,aidId:list[index]?.aidId||crypto.randomUUID()}
   if(await save({...db,members:list},'member')){members();done(index<0?'Teacher added.':'Teacher updated.')}
 }
 async function removeMember(index){

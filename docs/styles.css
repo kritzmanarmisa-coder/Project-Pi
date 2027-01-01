@@ -245,3 +245,30 @@ input[type=checkbox] { accent-color:#6454aa }
 #printerPanel button{font-size:14px;padding:10px}
 #transfer progress{width:100%;accent-color:#574898}
 @media print{#transfer,#printerPanel{display:none!important}}
+
+/* Grade bands mirror the collection workbook. */
+#menu { width:212px }
+.aidEntry { border-radius:15px; background:#8680ce13; padding:16px; margin-bottom:14px }
+.aidEntry input[readonly]{opacity:.86}
+.aidScroll{overflow:auto;max-height:65vh;border-radius:10px;background:white;color:#171926}
+.aidList{width:100%;min-width:620px;border-collapse:separate;border-spacing:0;font:14px/1.4 Arial,sans-serif}
+.aidList th,.aidList td{border-right:1px solid #252525;border-bottom:1px solid #252525;padding:5px;text-align:center}
+.aidList th{position:sticky;top:0;background:#b0adae;z-index:1}
+.aidList td:nth-child(2){text-align:left}
+.aidList td:nth-child(n+5){text-align:right}
+.aidList td:nth-child(4){font-size:19px}
+.aid7{background:#c6e0b4}.aid8{background:#fff2cc}.aid9{background:#bdd7ee}
+.aid10{background:#fce4d6}.aid11{background:#e4d9f5}.aid12{background:#fce0ed}
+@media(max-width:650px){
+ .aidList{min-width:0;table-layout:fixed;font-size:12px}
+ .aidList th,.aidList td{padding:5px 2px;overflow-wrap:anywhere}
+ .aidList th{font-size:10px;line-height:1.5}
+ .aidList th:first-child{width:43%}
+ .aidList th:nth-child(2){width:9%}
+ .aidList th:nth-child(3){width:11%}
+ .aidList th:nth-child(4){width:19%}
+ .aidList td:nth-child(n+5){font-size:11px}
+ .aidList td:nth-child(4){font-size:16px}
+ #aidForm .row{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+ #aidForm button{padding:10px 5px;font-size:14px}
+}

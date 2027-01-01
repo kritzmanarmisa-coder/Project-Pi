@@ -25,7 +25,13 @@ const piMobile=(()=>{
     parent.append(node)
     return node
   }
+  let handoff=0,epochShare=0
+  function resume(){
+    // A share sheet may suspend Safari indefinitely without settling its Promise.
+    if(handoff&&modal.open)close()
+  }
   function panel(title,info){
+    handoff=0
     modal.replaceChildren()
     element('h2',title).id='transferTitle'
     if(info)element('div',info).className='meta'
@@ -122,11 +128,20 @@ const piMobile=(()=>{
       a.href=u;a.target='_blank';a.rel='noopener'
     }
     function share(){
-      // Called synchronously from a tap so Safari retains user activation.
-      try{
-        navigator.share({files:[f]}).then(()=>{if(print&&msg.isConnected)msg.textContent='Check the printer app for print status.'})
-          .catch(e=>{msg.textContent=e.name==='AbortError'?'Sharing cancelled. Choose another action.':'Sharing failed. Save the file and open it from Files.'})
-      }catch{msg.textContent='Please use Save to Device instead.'}
+      // Release the modal focus trap BEFORE handing the page to the OS.
+      const ticket=++epochShare
+      const origin=el('app').firstElementChild
+      handoff=ticket
+      close()
+      const deadline=Date.now()+60000
+      function recover(e){
+        if(Date.now()>deadline||document.hidden)return
+        if(handoff!==ticket||!activeUser||origin!==el('app').firstElementChild||modal.open)return
+        handoff=0
+        file(data,name,type,{...options,auto:false,note:e.name==='AbortError'?'Sharing cancelled. Choose another action.':'Sharing unavailable. Save the file and open it from Files.'})
+      }
+      try{navigator.share({files:[f]}).then(()=>{if(handoff===ticket)handoff=0},recover)}
+      catch(e){recover(e)}
     }
     if(print&&shareable)action('Share to printer app','share',share,true)
     const save=action('Save to Device','save',()=>{note.textContent=saveHint},!print,true)
@@ -359,9 +374,9 @@ const piMobile=(()=>{
     }
   }
   function reset(){
-    epoch++;stop=true;disconnect();close()
+    handoff=0;epoch++;stop=true;disconnect();close()
     for(const u of urls)URL.revokeObjectURL(u)
     urls.clear()
   }
-  return {controls,status,prefer,connect,disconnect,print,reset,enabled,file,remember}
+  return {resume,controls,status,prefer,connect,disconnect,print,reset,enabled,file,remember}
 })()
