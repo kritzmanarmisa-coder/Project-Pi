@@ -1,5 +1,6 @@
-# PROJECT: Pi 5.0
+# PROJECT: Pi 5.1
 
+**Updating your live site?** Follow [MOBILE.md](MOBILE.md). Existing installations do not need the initial database setup again.
 Treasury records for the Mathematics Department. Start with **[SETUP.md](SETUP.md)**. Export your current JSON backup before switching versions.
 
 The site runs from `docs/` with no build step. It needs an internet connection, a dedicated Supabase project, Google OAuth and the supplied SQL schema. No credentials or records are bundled. Keep this repository private.

@@ -258,7 +258,7 @@ function receipt(i,mode='Together'){
     return rows.concat([['Treasurer','Kritzman E. Armisa'],['Signature','________________']])
   })
   const again=r.pay?'order()':r.out?(r.year?'entry(3)':'entry(1)'):'receive()'
-  page('Receipt preview','<div class="grid tools">'+btn('Print Receipt','window.print()','primary')+
+  page('Receipt preview','<div class="grid tools">'+btn('Print Receipt','piMobile.print()','primary')+
     btn('Download PDF','downloadPDF()')+btn('New Transaction',again)+btn('Return to Home','home()')+
     '</div><div class=row>'+btn('Paper size','settings('+i+')')+(group?btn(mode==='Together'?'Individual receipts':'Consolidated receipt',`receipt(${i},'${mode==='Together'?'Separate':'Together'}')`):'')+'</div><div id=paper>'+(r.pay?shirtSlip(r):copies.map(thermal).join(''))+'</div>'+(r.pay&&!r.release?`<form onsubmit="updateOrder(event,${i},${!due(r)})"><h2>${due(r)?'Collect balance':'Release shirts'}</h2>${dateBox(true)+(due(r)?amount('amount','Payment (₱)',due(r)/100)+source()+field('by','Received by','text','Kritzman E. Armisa'):'')}<button class=primary>${due(r)?'Record payment':'Mark released'}</button></form>`:''),r.year?'shirts()':'historyView()');
   document.documentElement.style.setProperty('--roll',db.roll===67?'62mm':'48mm')
@@ -282,6 +282,7 @@ function summary(){
 }
 
 function download(data,name,type){
+  if(piMobile.enabled())return piMobile.file(data,name,type)
   let a=document.createElement('a');
   a.href=URL.createObjectURL(new Blob([data],{type}));
   a.download=name;
@@ -320,7 +321,7 @@ function zip(files){
     offset+=start.length+b.length
   }
   let count=w(body.length/2);
-  return new Blob([...body,new Uint8Array([...dir,80,75,5,6,0,0,0,0,...count,...count,...u(dir.length),...u(offset),0,0])])
+  return piMobile.remember(files,new Blob([...body,new Uint8Array([...dir,80,75,5,6,0,0,0,0,...count,...count,...u(dir.length),...u(offset),0,0])]))
 }
 
 function xlsx(rows,t,name,archive){
@@ -385,6 +386,8 @@ function nextReference(date,batch){
 const hand='M2 14h4v7H2z M6 15l5-2 5 1q2 2-1 3h-4 M15 17l6-3q3 1 0 3l-7 5-8-2'
 const person='M15 7a4 4 0 1 1-8 0 4 4 0 1 1 8 0 M3 21q0-7 8-7t8 7'
 const icons=[
+ [/Connect Bluetooth/,'M5 6l13 12-6 5V1l6 5L5 18'],
+ [/Disconnect/,'M3 3l18 18M5 18l4-4m3-7V1l6 5-3 3m-3 7v7l5-4'],
  [/Logout/,'M9 3H3v18h6M8 12h13m-5-5 5 5-5 5'],
  [/Profile|Add teacher/,person],
  [/Edit/,'M4 16L16 4l4 4L8 20H4zM13 7l4 4'],

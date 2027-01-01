@@ -16,6 +16,7 @@ async function beginLogin(){
   }catch(e){button.disabled=false;warnUser(e.message)}
 }
 function clearScreen(){
+  piMobile.reset()
   clearInterval(syncTimer)
   activeUser=null;db=null;raw='';revision=-1;filtered=[];copies=[];report=null
   pendingUpdate=false

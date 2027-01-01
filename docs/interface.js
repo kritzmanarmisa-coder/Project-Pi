@@ -70,12 +70,13 @@ function settings(i=-1){
     <label>Thermal paper size<select onchange="save({...db,roll:Number(this.value)})">
     <option value="57">PT-210 · 57 × 40 mm (48 mm print)</option>
     <option value="67" ${db.roll===67?'selected':''}>67 mm · compatible printers only</option>
-    </select></label><p>Use continuous paper, 100% scale, no margins and no headers or footers.</p></section>
+    </select></label><p>Use continuous paper, 100% scale, no margins and no headers or footers.</p>${piMobile.controls()}</section>
     <section class="card"><h2>Backup &amp; restore</h2>
     <p>Keep a private backup of all years, teachers, profile and settings. Restoring replaces the cloud records on all devices. Use only your own trusted JSON file.</p>
     ${btn('Export backup','backup()','primary')}<hr>
     <label>Restore from backup<input type=file accept=".json" onchange="restore(this.files[0]);this.value=''"></label></section>`,
     i<0?'home()':'receipt('+i+')')
+  piMobile.status()
 }
 
 function editProfile(){

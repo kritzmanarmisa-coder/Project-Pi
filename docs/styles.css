@@ -222,3 +222,26 @@ input[type=checkbox] { accent-color:#6454aa }
 #loginButton{display:flex;align-items:center;justify-content:center;gap:14px;background:white;color:#202124;border:1px solid #85889a;border-radius:32px;padding:12px 36px;font-size:17px;box-shadow:0 5px 18px #25265c10}
 #loginButton:hover{background:#f1f5ff}
 #sync{font-size:13px;padding:6px 10px;border-radius:20px}
+
+/* File and printer actions stay inside the existing receipt workflow. */
+#transfer{width:min(420px,calc(100% - 26px));max-height:88vh;max-height:88dvh;padding:20px;box-shadow:0 16px 70px #13133633;overscroll-behavior:contain}
+#transfer::backdrop{backdrop-filter:blur(7px);background:#16153266}
+#transfer h2{text-align:center}
+#transfer p{font-size:14px;margin:8px 0 12px}
+#transfer a,#transfer button{display:flex;align-items:center;gap:10px;width:100%;min-height:45px;font-size:15px;font-weight:600;border-radius:12px;justify-content:center;text-align:center}
+#transfer a{padding:10px;border:1px solid #a8acce65;text-decoration:none;color:inherit;margin:6px 0}
+#transfer .primary{background:#483d86;color:white}
+#transfer svg{width:19px;height:19px;margin:0;stroke:currentColor;fill:none;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+#transfer img{display:block;width:min(100%,290px);margin:auto}
+#transfer .peek{max-height:36vh;overflow:auto;margin:8px 0;border-radius:8px;white-space:pre-wrap;font-size:13px}
+#transfer table{border-collapse:collapse;background:white;color:#23263c}
+#transfer td{min-width:65px;max-width:220px;padding:5px;border:1px solid #ccd0df}
+#transfer tr:nth-child(odd){background:#eff1f7}
+#transfer button:disabled,#printerPanel button:disabled{opacity:.56;cursor:default}
+#transfer .meta,#printerState{font-size:14px;padding:10px 12px;background:#8471c018;border-radius:10px;overflow-wrap:anywhere}
+#transfer .meta{text-align:center}
+#printerPanel{border-top:1px solid #9699be44;padding-top:14px}
+#printerPanel .row{gap:7px}
+#printerPanel button{font-size:14px;padding:10px}
+#transfer progress{width:100%;accent-color:#574898}
+@media print{#transfer,#printerPanel{display:none!important}}
